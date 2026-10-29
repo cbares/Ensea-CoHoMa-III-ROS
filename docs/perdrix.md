@@ -1,5 +1,9 @@
 # Installation des box perdrix (GPS+LORA+PWM)
 
+Boîtiers séparés du robot, installés depuis la branche `gps` de ce dépôt. Sur le robot, le
+serveur GPS est le service `gpsd_server_container` de [docker/compose.yaml](../docker/compose.yaml)
+(`--profile gps`).
+
 ## Installation de base sur raspberry
 
 ### rpimager

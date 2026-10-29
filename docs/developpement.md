@@ -1,0 +1,148 @@
+# Développement
+
+## Conteneur de dev (VS Code)
+
+Ouvrir le dépôt dans VS Code, puis « Reopen in Container ». Le conteneur est
+`modelibot_container` de [docker/compose.yaml](../docker/compose.yaml) ; le lidar et le routeur
+Zenoh démarrent avec lui. Après une modification de `docker/` : « Rebuild Container ».
+
+Avant la première ouverture : `cp docker/env.example docker/.env`.
+
+Sans VS Code :
+
+```sh
+docker compose -f docker/compose.yaml up -d --build modelibot_container
+docker exec -it modelibot-modelibot_container-1 bash
+```
+
+Les sources sont montées dans `~/ws/src`, l'espace de travail est compilé avec
+`--symlink-install` : les fichiers Python, launch, YAML et URDF modifiés sont pris en compte
+sans recompiler. Le C++ doit être recompilé :
+
+```sh
+cd ~/ws
+colcon build --symlink-install --packages-select modelidar
+source install/setup.bash
+colcon test --packages-select modelidar && colcon test-result --verbose
+```
+
+### Affichage (RViz)
+
+Le conteneur utilise le serveur X de l'hôte. Sous GNOME/Wayland, le cookie X est dans
+`/run/user/1000/.mutter-Xwaylandauth.*` et change à chaque connexion : avant de lancer le
+conteneur,
+
+```sh
+export XAUTHORITY=$(ls /run/user/1000/.mutter-Xwaylandauth.*)
+```
+
+Erreur typique sinon : `Authorization required... could not connect to display :0`.
+
+## Lancer le robot
+
+```sh
+ros2 launch modelidar modelidar.launch.py
+```
+
+| Argument | Défaut | Rôle |
+| --- | --- | --- |
+| `use_mock_hardware` | `false` | Matériel simulé : les commandes sont recopiées en états, pas de carte |
+| `gui` | `true` | Lance RViz |
+| `device` | `/dev/modelidar` | Port série de la carte |
+| `imu` | `false` | Lance aussi le driver IMU (sur le robot, il a son propre conteneur) |
+| `prefix` | `""` | Préfixe des joints (plusieurs robots) |
+| `log_level` | `info` | `debug` affiche chaque échange série |
+
+Sans carte, sur un PC :
+
+```sh
+ros2 launch modelidar modelidar.launch.py use_mock_hardware:=true
+```
+
+Autres lancements :
+
+```sh
+ros2 launch modelidar view_robot.launch.py   # modèle seul, avec joint_state_publisher_gui
+ros2 launch modelidar demo_launch.py         # robot qui tourne en rond (mock_state_publisher.py)
+```
+
+Vérifier l'URDF :
+
+```sh
+xacro $(ros2 pkg prefix modelidar)/share/modelidar/urdf/wild_thumper.urdf.xacro | check_urdf -
+```
+
+## Téléopération
+
+Manette (maintenir le bouton d'activation, bouton turbo pour la pleine vitesse) :
+
+```sh
+ros2 launch modelidar teleop.launch.py joy_config:=xbox    # ou ps3, ps5, atk3...
+```
+
+Clavier (dans un terminal à part) :
+
+```sh
+ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
+  --params-file $(ros2 pkg prefix modelidar)/share/modelidar/config/teleop.yaml \
+  -r cmd_vel:=/keyboard_teleop/cmd_vel
+```
+
+Les vitesses de la manette sont dans [config/joystick.yaml](../modelidar/config/joystick.yaml),
+les priorités dans [config/twist-mux.yaml](../modelidar/config/twist-mux.yaml).
+
+## Lidar
+
+```sh
+ros2 topic pub --once /lslidar_order std_msgs/msg/Int8 "{data: 1}"   # démarre le lidar
+ros2 topic hz /scan
+```
+
+Paramètres : `Lslidar_ROS2_driver/lslidar_driver/params/lsx10.yaml` (port série, topic, frame).
+
+## Navigation (Nav2, SLAM)
+
+```sh
+ros2 launch slam_toolbox online_sync_launch.py
+ros2 launch nav2_bringup navigation_launch.py
+rviz2 -d /opt/ros/jazzy/share/nav2_bringup/rviz/nav2_default_view.rviz
+```
+
+Erreur rencontrée, à résoudre (horloges ou fréquence des TF) :
+
+```log
+[rviz2]: Lookup would require extrapolation into the future. ... from frame [lidar] to frame [map]
+```
+
+## Foxglove
+
+```sh
+sudo apt install ros-$ROS_DISTRO-foxglove-bridge
+ros2 launch foxglove_bridge foxglove_bridge_launch.xml
+```
+
+## Docker et ROS
+
+Les conteneurs utilisent `network_mode: host` et `ipc: host` : les nodes de conteneurs différents
+se voient comme s'ils tournaient sur l'hôte, et peuvent échanger par mémoire partagée.
+
+Le middleware est Zenoh (`RMW_IMPLEMENTATION=rmw_zenoh_cpp`) : chaque node se connecte au routeur
+`zenoh_router` (`tcp/localhost:7447`). Sans routeur, les nodes ne se voient pas. Les variables
+DDS (`ROS_STATIC_PEERS`, `ROS_AUTOMATIC_DISCOVERY_RANGE`) n'ont pas d'effet avec Zenoh.
+
+Un node C++ seul peut être lancé sans `ros2 launch` (plus rapide à démarrer, pas de processus
+Python en mémoire), comme `imu_container` :
+
+```sh
+$(ros2 pkg prefix <paquet>)/lib/<paquet>/<exécutable> --ros-args -r __node:=<nom> --params-file <fichier.yaml>
+```
+
+## Créer un paquet
+
+```sh
+ros2 pkg create --build-type ament_cmake --license Apache-2.0 <nom> --dependencies rclcpp
+ros2 pkg create --build-type ament_python --license Apache-2.0 <nom> --dependencies rclpy
+```
+
+Un nouveau paquet doit être ajouté au build de [docker/Dockerfile](../docker/Dockerfile)
+(montage + `--packages-select`) et monté dans `docker/compose.yaml`.
