@@ -2,8 +2,6 @@
 
 ## Robot
 
-- Alimentation du Raspberry Pi : sous-tension constatée (`vcgencmd get_throttled` = `0x50005`).
-  Voir [docs/installation.md](docs/installation.md#alimentation).
 - Calibrer `wheel_separation_multiplier` (rotation sur place de 360° mesurée) et régler les gains
   de la régulation de vitesse (`config/modelidar_controllers.yaml`, `urdf/ros2_control.xacro`).
 - Odométrie : elle repart de zéro à chaque reconfiguration du matériel (`board_supervisor` après
