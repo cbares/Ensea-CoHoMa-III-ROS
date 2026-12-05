@@ -229,8 +229,9 @@ Visualization Manager:
       Use Fixed Frame: true
       Use rainbow: true
       Value: true
-    # Package rviz_imu_plugin. Yellow arrow: measured acceleration in the IMU frame
-    # (gravity: points up when the robot is flat). Axes: orientation of the message.
+    # Package rviz_imu_plugin, /imu/data (Madgwick filter). Yellow arrow: measured
+    # acceleration in the IMU frame (gravity: points up when the robot is flat). Axes:
+    # orientation estimated by the filter.
     - Acceleration properties:
         Acc. vector alpha: 1
         Acc. vector color: 255; 255; 0
@@ -252,7 +253,7 @@ Visualization Manager:
         Durability Policy: Volatile
         History Policy: Keep Last
         Reliability Policy: Best Effort
-        Value: /imu/data_raw
+        Value: /imu/data
       Value: true
   Enabled: true
   Global Options:

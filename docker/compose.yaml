@@ -93,6 +93,26 @@ services:
       --ros-args -r __node:=mpu9250driver_node
       --params-file /home/${_ROS_USER}/ws/install/modelidar/share/modelidar/config/mpu9250.yaml
 
+  # Orientation of the IMU (Madgwick filter): /imu/data_raw -> /imu/data.
+  # Settings: modelidar/config/imu_filter.yaml.
+  imu_filter_container:
+    image: ros_modelibot
+    pull_policy: never  # built by modelibot_container
+    depends_on:
+      - zenoh_router
+      - imu_container
+    environment: *ros-env
+    volumes:
+      - ../modelidar:/home/$_ROS_USER/ws/src/modelidar:ro
+    network_mode: "host"
+    ipc: "host"
+    user: $_ROS_USER
+    restart: unless-stopped
+    command: >-
+      /opt/ros/jazzy/lib/imu_filter_madgwick/imu_filter_madgwick_node
+      --ros-args -r __node:=imu_filter
+      --params-file /home/${_ROS_USER}/ws/install/modelidar/share/modelidar/config/imu_filter.yaml
+
   # Lidar: defined in its own repository, which can also run it alone (tests with other
   # robots). Here it uses the robot's router and settings.
   lslidar_container:

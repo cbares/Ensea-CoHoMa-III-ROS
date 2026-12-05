@@ -195,6 +195,17 @@ def generate_launch_description():
         condition=IfCondition(PythonExpression(
             ["'", imu, "'.lower() == 'true' and '", use_mock_hardware, "'.lower() != 'true'"])),
     )
+    # Orientation of the IMU (Madgwick filter): /imu/data. Settings: config/imu_filter.yaml.
+    imu_filter_node = Node(
+        package="imu_filter_madgwick",
+        executable="imu_filter_madgwick_node",
+        name="imu_filter",
+        output="both",
+        parameters=[PathJoinSubstitution(
+            [FindPackageShare(package_name), "config", "imu_filter.yaml"])],
+        arguments=['--ros-args', '--log-level', log_level],
+        condition=imu_node.condition,
+    )
     # RViz
     rviz_node = Node(
         package="rviz2",
@@ -212,6 +223,7 @@ def generate_launch_description():
         board_supervisor,
         twist_mux_node,
         imu_node,
+        imu_filter_node,
         rviz_node,
     ]
 

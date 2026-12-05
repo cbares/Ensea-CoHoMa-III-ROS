@@ -134,6 +134,7 @@ docker exec -it modelibot-modelibot_container-1 bash
   ros2 node list
   ros2 control list_hardware_components           # Modelidar: active
   ros2 topic hz /imu/data_raw
+  ros2 topic hz /imu/data                         # orientation (filtre de Madgwick)
   ros2 topic hz /scan
 ```
 

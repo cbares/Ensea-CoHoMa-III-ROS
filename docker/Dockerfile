@@ -30,8 +30,8 @@ RUN apt-get update && apt-get install -y ros-${ROS_DISTRO}-rqt*
 
 RUN apt-get update && apt-get install -y ros-${ROS_DISTRO}-ros2-control ros-${ROS_DISTRO}-ros2-controllers
 RUN apt-get update && apt-get install -y libcxx-serial-dev libcxx-serial1
-# IMU (mpu9250_ROS2_driver)
-RUN apt-get update && apt-get install -y libi2c-dev
+# IMU (mpu9250_ROS2_driver, orientation filter)
+RUN apt-get update && apt-get install -y libi2c-dev ros-${ROS_DISTRO}-imu-filter-madgwick
 # IMU display in RViz (urdf/view_robot.rviz)
 RUN apt-get update && apt-get install -y ros-${ROS_DISTRO}-rviz-imu-plugin
 

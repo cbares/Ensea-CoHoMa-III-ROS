@@ -1,0 +1,25 @@
+# Madgwick filter (package imu_filter_madgwick): fuses gyroscope, accelerometer (and
+# magnetometer) of /imu/data_raw (and /imu/mag) into an orientation, published on /imu/data.
+# Used by the imu_filter_container service (docker/compose.yaml) and by
+# launch/modelidar.launch.py imu:=true.
+imu_filter:
+  ros__parameters:
+    # The MPU9250 driver publishes /imu/mag in the axes of the AK8963 magnetometer, which are
+    # not those of the accelerometer and gyroscope (x and y swapped, z reversed), without
+    # hard/soft iron calibration: wrong heading. Without it, roll and pitch come from the
+    # accelerometer, and yaw is the integrated gyroscope (it drifts slowly).
+    use_mag: false
+    world_frame: enu
+    # The orientation goes in /imu/data only: no TF (the robot's TF is published by
+    # robot_state_publisher and the odometry).
+    publish_tf: false
+    # Trust in the accelerometer vs the gyroscope: higher corrects the tilt faster, but
+    # follows the accelerations of the robot more.
+    gain: 0.1
+    zeta: 0.0  # gyroscope bias drift compensation
+    # false: /imu/data keeps the gravity in linear_acceleration (REP 145, expected by
+    # robot_localization). true: only the accelerations of the robot.
+    remove_gravity_vector: false
+    stateless: false
+    constant_dt: 0.0  # 0: dt from the message stamps
+    orientation_stddev: 0.0

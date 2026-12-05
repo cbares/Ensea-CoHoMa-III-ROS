@@ -33,6 +33,7 @@ routeur `zenoh_router` (port 7447).
 | `zenoh_router` | Routeur Zenoh, un par machine | toujours |
 | `modelibot_container` | ros2_control, description du robot, twist_mux, RViz (`modelidar.launch.py`) | toujours |
 | `imu_container` | IMU MPU9250 : `/imu/data_raw`, `/imu/mag` | toujours |
+| `imu_filter_container` | Orientation de l'IMU (filtre de Madgwick) : `/imu/data` | toujours |
 | `lslidar_container` | Lidar : `/scan` | toujours |
 | `gpsd_server_container` | gpsd, RTK, envoi UDP | `--profile gps` |
 
