@@ -55,6 +55,40 @@ propriétaire de `/dev/i2c-1`, à mettre dans `_I2C_GID` de `docker/.env` :
 getent group i2c    # i2c:x:994:... -> _I2C_GID=994
 ```
 
+### Réseau : Wi-Fi pour l'accès, Ethernet pour le lidar
+
+Le lidar (M10P, Ethernet) a l'adresse `192.168.1.200` et envoie ses mesures en UDP à
+`192.168.1.102`, ports 2368 et 2369 (`Lslidar_ROS2_driver/lslidar_driver/params/lsx10.yaml`).
+Le port Ethernet du Pi lui est réservé, avec cette adresse ; l'accès au Pi passe par le Wi-Fi.
+
+Configurer le Wi-Fi d'abord, en restant connecté en Ethernet, et vérifier l'accès SSH par le
+Wi-Fi avant de toucher à `eth0` :
+
+```sh
+nmcli dev wifi list                                   # réseaux visibles
+sudo nmcli dev wifi connect "<SSID>" password "<mot de passe>"
+# Réseau WPA2/WPA3 mixte qui refuse la connexion : forcer WPA2
+sudo nmcli con mod "<SSID>" wifi-sec.key-mgmt wpa-psk && sudo nmcli con up "<SSID>"
+```
+
+Puis, connecté par le Wi-Fi :
+
+```sh
+sudo nmcli con mod "<connexion eth0 actuelle>" connection.autoconnect no
+sudo nmcli con add type ethernet ifname eth0 con-name lidar \
+     ipv4.method manual ipv4.addresses 192.168.1.102/24 ipv6.method disabled
+sudo nmcli con up lidar
+```
+
+Pas de passerelle sur `lidar` : la route par défaut reste sur le Wi-Fi. Vérifier :
+
+```sh
+ping -c 3 192.168.1.200
+sudo tcpdump -ni eth0 -c 5 udp port 2368
+```
+
+Sans adresse `192.168.1.102`, le driver affiche `lslidar poll() timeout, port: 2368`.
+
 ### Noyau temps réel (optionnel)
 
 ```sh
