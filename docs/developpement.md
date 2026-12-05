@@ -1,19 +1,42 @@
 # Développement
 
-## Conteneur de dev (VS Code)
+## Station PC
 
-Ouvrir le dépôt dans VS Code, puis « Reopen in Container ». Le conteneur est
-`modelibot_container` de [docker/compose.yaml](../docker/compose.yaml) ; le lidar et le routeur
-Zenoh démarrent avec lui. Après une modification de `docker/` : « Rebuild Container ».
+Sur un PC, [docker/compose.pc.yaml](../docker/compose.pc.yaml) lance ROS 2 avec les paquets du
+robot, sans démarrer le robot : RViz, téléopération, rqt, Nav2...
 
-Avant la première ouverture : `cp docker/env.example docker/.env`.
+| Service | Rôle |
+| --- | --- |
+| `zenoh_router` | Routeur Zenoh du PC, relié à celui du robot (`_ROBOT_IP`) |
+| `station` | Shell ROS 2, sources montées ; conteneur de dev de VS Code |
 
-Sans VS Code :
+Dans `docker/.env` (copie de `env.example`), mettre l'adresse du robot :
 
 ```sh
-docker compose -f docker/compose.yaml up -d --build modelibot_container
-docker exec -it modelibot-modelibot_container-1 bash
+_ROBOT_IP=192.168.x.y    # ip -br addr show wlan0, sur le Pi
 ```
+
+```sh
+docker compose -f docker/compose.pc.yaml up -d --build
+docker exec -it modelibot_pc-station-1 bash
+  ros2 topic list         # topics du robot : /scan, /imu/data_raw...
+```
+
+Le routeur du PC réessaie tant que le robot n'est pas joignable : l'ordre de démarrage n'a pas
+d'importance. Après un changement de `_ROBOT_IP` :
+`docker compose -f docker/compose.pc.yaml up -d zenoh_router`.
+
+Sans `_ROBOT_IP`, le PC reste seul : c'est le mode pour la simulation
+(`use_mock_hardware:=true`). Ne pas lancer la simulation en étant relié au robot : ses nodes
+auraient les mêmes noms et topics que ceux du robot (ou changer `_ROS_DOMAIN_ID`).
+
+Un seul routeur Zenoh par machine (port 7447) : ne pas lancer `docker/compose.yaml` (robot) sur
+le même PC.
+
+### VS Code
+
+Ouvrir le dépôt dans VS Code, puis « Reopen in Container » : le conteneur est `station`. Après
+une modification de `docker/` : « Rebuild Container ».
 
 Les sources sont montées dans `~/ws/src`, l'espace de travail est compilé avec
 `--symlink-install` : les fichiers Python, launch, YAML et URDF modifiés sont pris en compte
@@ -28,7 +51,7 @@ colcon test --packages-select modelidar && colcon test-result --verbose
 
 ### Affichage (RViz)
 
-Le conteneur utilise le serveur X de l'hôte. Sous GNOME/Wayland, le cookie X est dans
+`station` utilise le serveur X de l'hôte. Sous GNOME/Wayland, le cookie X est dans
 `/run/user/1000/.mutter-Xwaylandauth.*` et change à chaque connexion : avant de lancer le
 conteneur,
 

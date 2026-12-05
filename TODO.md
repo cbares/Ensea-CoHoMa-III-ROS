@@ -12,8 +12,8 @@
 
 ## Réseau
 
-- Zenoh entre plusieurs machines (IHM 192.168.2.2, PC) : configurer `connect/endpoints` du
-  routeur et tester.
+- Zenoh vers l'IHM (192.168.2.2) : relier son routeur à celui du robot, comme
+  `docker/compose.pc.yaml`.
 - Nav2 : erreur « Lookup would require extrapolation into the future » entre `lidar` et `map`.
 
 ## Code

@@ -1,11 +1,10 @@
 {
     "name": "ROS 2 Development Container",
     "remoteUser": "theseus",
-    "dockerComposeFile": "../docker/compose.yaml",
-    "service": "modelibot_container",
+    "dockerComposeFile": "../docker/compose.pc.yaml",
+    "service": "station",
     "runServices": [
-        "modelibot_container",
-        "lslidar_container"
+        "station"
     ],
     "workspaceFolder": "/home/theseus/ws",
     "customizations": {

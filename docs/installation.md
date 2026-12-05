@@ -146,7 +146,6 @@ docker exec -it modelibot-modelibot_container-1 bash
 
 ## Plusieurs machines (IHM, PC)
 
-Chaque machine a son routeur Zenoh. Pour que les nodes du robot soient vus depuis une autre
-machine, l'un des routeurs doit se connecter à l'autre (`connect/endpoints` de la configuration
-du routeur, voir la documentation de `rmw_zenoh`). Pas encore configuré dans ce dépôt : voir
-[TODO.md](../TODO.md).
+Le routeur Zenoh du robot accepte les connexions sur le port TCP 7447. Un PC s'y relie avec
+[docker/compose.pc.yaml](../docker/compose.pc.yaml) et `_ROBOT_IP` : voir
+[docs/developpement.md](developpement.md#station-pc).

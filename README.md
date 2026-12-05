@@ -13,8 +13,8 @@ renvoie la vitesse et la position des roues par une liaison série.
 | [mpu9250_ROS2_driver/](mpu9250_ROS2_driver/) | Driver de l'IMU MPU9250 en I2C (sous-module) |
 | [Lslidar_ROS2_driver/](Lslidar_ROS2_driver/) | Driver du lidar LSLIDAR M10P/N10P (sous-module, utilisable seul) |
 | [send_udp/](send_udp/) | Envoi de la position GPS en UDP vers l'IHM |
-| [docker/](docker/) | Images et `compose.yaml` de tous les conteneurs du robot |
-| [.devcontainer/](.devcontainer/) | Conteneur de développement VS Code (utilise `docker/compose.yaml`) |
+| [docker/](docker/) | Image ROS, `compose.yaml` (conteneurs du robot), `compose.pc.yaml` (PC) |
+| [.devcontainer/](.devcontainer/) | Conteneur de développement VS Code (`station` de `docker/compose.pc.yaml`) |
 | [docs/](docs/) | [Installation du robot](docs/installation.md), [développement](docs/developpement.md), [boîtiers GPS « perdrix »](docs/perdrix.md) |
 
 Après un clone, récupérer les sous-modules :
@@ -31,7 +31,7 @@ routeur `zenoh_router` (port 7447).
 | Service | Rôle | Démarrage |
 | --- | --- | --- |
 | `zenoh_router` | Routeur Zenoh, un par machine | toujours |
-| `modelibot_container` | ros2_control, description du robot, twist_mux, RViz (`modelidar.launch.py`) ; sert aussi de conteneur de dev | toujours |
+| `modelibot_container` | ros2_control, description du robot, twist_mux, RViz (`modelidar.launch.py`) | toujours |
 | `imu_container` | IMU MPU9250 : `/imu/data_raw`, `/imu/mag` | toujours |
 | `lslidar_container` | Lidar : `/scan` | toujours |
 | `gpsd_server_container` | gpsd, RTK, envoi UDP | `--profile gps` |
@@ -45,6 +45,16 @@ docker compose -f docker/compose.yaml logs -f imu_container         # logs d'un 
 
 `--build` est nécessaire après une modification des sources ou des sous-modules : sans lui,
 `up` réutilise l'ancienne image.
+
+### Sur le PC
+
+[docker/compose.pc.yaml](docker/compose.pc.yaml) : ROS 2 sur un PC, relié au robot (RViz,
+téléopération...). Voir [docs/developpement.md](docs/developpement.md#station-pc).
+
+```sh
+docker compose -f docker/compose.pc.yaml up -d --build    # _ROBOT_IP dans docker/.env
+docker exec -it modelibot_pc-station-1 bash
+```
 
 ### Lidar seul
 

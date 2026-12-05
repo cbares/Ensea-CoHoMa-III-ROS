@@ -1,0 +1,66 @@
+name: modelibot_pc
+
+# ROS 2 on a PC (ground station, development): RViz, teleop, rqt, Nav2... with the topics
+# of the robot. From the root of the repository:
+#   docker compose -f docker/compose.pc.yaml up -d --build
+#   docker exec -it modelibot_pc-station-1 bash
+# Settings: docker/.env (copy env.example), with _ROBOT_IP = address of the robot.
+# The robot's containers: docker/compose.yaml (on the robot).
+
+x-ros-env: &ros-env
+  ROS_DOMAIN_ID: ${_ROS_DOMAIN_ID:-0}
+  RMW_IMPLEMENTATION: rmw_zenoh_cpp
+
+services:
+  # Router of the PC. It connects to the router of the robot (_ROBOT_IP), and retries until the
+  # robot is there; without _ROBOT_IP the PC stays alone (simulation with use_mock_hardware).
+  # The override is for the router only: the nodes connect to it, on localhost.
+  zenoh_router:
+    image: ros_modelibot
+    pull_policy: never  # built by station
+    environment:
+      <<: *ros-env
+      ZENOH_CONFIG_OVERRIDE: 'connect/endpoints=[${_ROBOT_IP:+"tcp/${_ROBOT_IP:-}:7447"}]'
+    network_mode: "host"
+    user: $_ROS_USER
+    restart: unless-stopped
+    command: ros2 run rmw_zenoh_cpp rmw_zenohd
+
+  # Shell with ROS 2 and the robot's packages: same image as the robot, sources mounted.
+  # Also the VS Code dev container (.devcontainer/devcontainer.json).
+  station:
+    image: ros_modelibot
+    build:
+      context: ../
+      additional_contexts:
+        src: ../modelidar
+        mpu9250: ../mpu9250_ROS2_driver
+      dockerfile: docker/Dockerfile
+      args:
+        USERNAME: ${_ROS_USER:?Please set an .env file with _ROS_USER}
+    depends_on:
+      - zenoh_router
+    privileged: true  # joystick (/dev/input), GPU
+    environment:
+      <<: *ros-env
+      DISPLAY: ${DISPLAY:-:0}
+      # GNOME/Wayland: Xwayland's cookie is in /run/user/<uid> (mounted below), with a new
+      # name at each login: recreate the container after logging in again.
+      XAUTHORITY: ${XAUTHORITY:-/home/$_ROS_USER/.Xauthority}
+      XDG_RUNTIME_DIR: /run/user/${UID:-1000}
+    volumes:
+      - ../modelidar:/home/$_ROS_USER/ws/src/modelidar:cached
+      - ../mpu9250_ROS2_driver:/home/$_ROS_USER/ws/src/mpu9250_ROS2_driver:cached
+      - /tmp/.X11-unix:/tmp/.X11-unix:cached
+      - /dev/dri:/dev/dri:cached
+      - ~/.Xauthority:/home/$_ROS_USER/.Xauthority
+      - /dev/input:/dev/input:bind
+      - /run/user/${UID:-1000}:/run/user/${UID:-1000}
+      # Claude Code: same login, settings and memory as on the host
+      - ~/.claude:/home/$_ROS_USER/.claude
+      - ~/.claude.json:/home/$_ROS_USER/.claude.json
+    network_mode: "host"
+    ipc: "host"
+    user: $_ROS_USER
+    tty: true
+    command: sleep infinity  # not the robot's launch: open shells with docker exec
