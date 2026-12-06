@@ -11,10 +11,12 @@
 
 ## Navigation et réseau
 
-- Fusion odométrie des roues + IMU (`robot_localization`).
+- Nav2 sur le vrai robot : régler vitesses, `inflation_radius`, charge CPU du Pi
+  ([docs/navigation.md](docs/navigation.md#réglages-à-faire-sur-le-robot)).
 - Zenoh vers l'IHM (192.168.2.2) : relier son routeur à celui du robot, comme
   `docker/compose.pc.yaml`.
-- Nav2 : erreur « Lookup would require extrapolation into the future » entre `lidar` et `map`.
+- Nav2 : vérifier l'erreur « Lookup would require extrapolation into the future » entre `lidar`
+  et `map` (tolérances TF relevées dans `nav2_params.yaml`).
 
 ## Plus tard
 

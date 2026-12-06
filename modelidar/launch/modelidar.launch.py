@@ -207,6 +207,16 @@ def generate_launch_description():
         arguments=['--ros-args', '--log-level', log_level],
         condition=imu_node.condition,
     )
+    # Odometry wheels + IMU: /odometry/filtered and TF odom -> base_footprint.
+    # Settings: config/ekf.yaml. Without IMU, it uses the wheels only.
+    ekf_node = Node(
+        package='robot_localization',
+        executable='ekf_node',
+        name='ekf_filter_node',
+        output='both',
+        parameters=[PathJoinSubstitution([FindPackageShare(package_name), 'config', 'ekf.yaml'])],
+        arguments=['--ros-args', '--log-level', log_level],
+    )
     # RViz
     rviz_node = Node(
         package='rviz2',
@@ -225,6 +235,7 @@ def generate_launch_description():
         twist_mux_node,
         imu_node,
         imu_filter_node,
+        ekf_node,
         rviz_node,
     ]
 

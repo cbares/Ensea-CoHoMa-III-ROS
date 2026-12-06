@@ -1,0 +1,139 @@
+# Cartographie et navigation (Nav2)
+
+Tout tourne sur le Pi : le robot reste autonome si le Wi-Fi coupe. Le PC sert à RViz ; une
+interface web peut envoyer des waypoints par rosbridge (websocket, port 9090).
+
+```text
+/scan ──► slam_toolbox ──► /map, TF map → odom
+roues + IMU ──► EKF (robot_localization) ──► /odometry/filtered, TF odom → base_footprint
+Nav2 : planner ─► controller (Regulated Pure Pursuit) ─► velocity_smoother ─► collision_monitor
+   ─► /cmd_vel (TwistStamped) ─► twist_mux (manette et clavier prioritaires) ─► moteurs
+explore (frontières) ──► NavigateToPose        waypoint_bridge (rosbridge) ──► FollowWaypoints
+```
+
+| Fichier | Rôle |
+| --- | --- |
+| [launch/navigation.launch.py](../modelidar/launch/navigation.launch.py) | slam_toolbox, Nav2, exploration, waypoints |
+| [config/ekf.yaml](../modelidar/config/ekf.yaml) | Odométrie roues + gyroscope (lancée par `modelidar.launch.py`) |
+| [config/slam_toolbox.yaml](../modelidar/config/slam_toolbox.yaml) | Cartographie |
+| [config/nav2_params.yaml](../modelidar/config/nav2_params.yaml) | Nav2 : empreinte, vitesses (0,35 m/s), costmaps |
+| [modelidar/explore.py](../modelidar/modelidar/explore.py) | Exploration automatique |
+| [modelidar/waypoint_bridge.py](../modelidar/modelidar/waypoint_bridge.py) | Waypoints par topics (rosbridge) |
+
+## Démarrage
+
+La navigation est dans le profil `nav` de [docker/compose.yaml](../docker/compose.yaml)
+(`nav_container`). Son mode se règle dans `docker/.env` :
+
+```sh
+_NAV_ARGS=explore:=true save_map:=/home/theseus/maps/maison      # cartographie automatique
+_NAV_ARGS=                                                        # cartographie, buts à la main
+_NAV_ARGS=slam_mode:=localization map:=/home/theseus/maps/maison # navigation sur une carte
+```
+
+```sh
+docker compose -f docker/compose.yaml --profile nav up -d --build
+docker compose -f docker/compose.yaml logs -f nav_container
+```
+
+Après un changement de `_NAV_ARGS` : `docker compose -f docker/compose.yaml --profile nav up -d nav_container`.
+Le dossier [maps/](../maps/) du dépôt est monté dans le conteneur sous `~/maps`.
+
+Sur le PC ([station](developpement.md#station-pc)) :
+
+```sh
+rviz2 -d /opt/ros/jazzy/share/nav2_bringup/rviz/nav2_default_view.rviz
+```
+
+## Cartographie automatique
+
+Avec `explore:=true`, le robot va de frontière en frontière (limite entre l'espace libre connu et
+l'inconnu) jusqu'à ce qu'il n'en reste plus, revient à son point de départ, puis enregistre la
+carte (`save_map`) :
+
+- `maison.posegraph` / `.data` : pour `slam_mode:=localization` ;
+- `maison.pgm` / `.yaml` : image de la carte.
+
+```sh
+ros2 topic echo /explore/status                                    # exploring, returning, done
+ros2 topic pub --once /explore/resume std_msgs/msg/Bool "data: false"  # pause
+ros2 topic pub --once /explore/resume std_msgs/msg/Bool "data: true"   # reprise
+```
+
+Un but inaccessible est abandonné (et évité ensuite) ; un but déjà exploré en route est remplacé.
+Réglages (paramètres du nœud `explore`) : `min_frontier_size` (cellules de 5 cm, 8),
+`goal_timeout` (90 s), `return_home` (true).
+
+La manette garde la priorité : la prendre en main met l'exploration en échec sur le but en
+cours, qui est alors abandonné.
+
+Carte faite à la main (sans `explore`), à enregistrer avant d'arrêter :
+
+```sh
+ros2 service call /slam_toolbox/serialize_map slam_toolbox/srv/SerializePoseGraph "{filename: '/home/theseus/maps/maison'}"
+ros2 service call /slam_toolbox/save_map slam_toolbox/srv/SaveMap "{name: {data: '/home/theseus/maps/maison'}}"
+```
+
+## Navigation par waypoints
+
+### RViz
+
+Avec `nav2_default_view.rviz` :
+
+- **Nav2 Goal** (barre d'outils) : un but, le robot y va ;
+- **Waypoint / Nav Through Poses Mode** (panneau Navigation 2), puis plusieurs **Nav2 Goal**,
+  puis **Start Waypoint Following** : le robot les visite dans l'ordre.
+
+En `slam_mode:=localization`, le robot doit d'abord être placé sur la carte s'il ne démarre pas
+à l'endroit où elle a commencé : **2D Pose Estimate**.
+
+### rosbridge (interface web)
+
+`rosbridge_container` ouvre un websocket sur le port 9090 du Pi. Les waypoints passent par des
+topics (plus simples qu'une action depuis le web) :
+
+| Topic | Type | Rôle |
+| --- | --- | --- |
+| `/waypoints/goal` | `nav_msgs/Path` | Poses à visiter dans l'ordre (repère `map`) ; remplace la mission en cours |
+| `/waypoints/cancel` | `std_msgs/Empty` | Arrête la mission |
+| `/waypoints/status` | `std_msgs/String` | JSON : `state` (`idle`, `running`, `succeeded`, `failed`, `canceled`), `current`, `total`, `missed` |
+
+```js
+const ros = new ROSLIB.Ros({url: 'ws://<ip-du-pi>:9090'});
+new ROSLIB.Topic({ros, name: '/waypoints/goal', messageType: 'nav_msgs/Path'}).publish({
+  header: {frame_id: 'map'},
+  poses: [
+    {pose: {position: {x: 1.0, y: 0.5, z: 0}, orientation: {x: 0, y: 0, z: 0, w: 1}}},
+    {pose: {position: {x: 2.0, y: -1.0, z: 0}, orientation: {x: 0, y: 0, z: 0, w: 1}}},
+  ]});
+new ROSLIB.Topic({ros, name: '/waypoints/status', messageType: 'std_msgs/String'})
+  .subscribe(m => console.log(JSON.parse(m.data)));
+```
+
+La carte (`/map`, `nav_msgs/OccupancyGrid`) et la position (`/odometry/filtered`, ou TF
+`map → base_footprint`) sont lisibles de la même façon pour l'affichage.
+
+Un waypoint inaccessible est sauté (`missed`) ; les suivants sont faits.
+
+## Sécurité
+
+- Vitesse limitée à 0,4 m/s et 1,5 rad/s ([nav2_params.yaml](../modelidar/config/nav2_params.yaml),
+  `velocity_smoother`).
+- `collision_monitor` ralentit puis arrête avant un obstacle vu par le lidar.
+- `twist_mux` : la manette et le clavier passent avant Nav2 ; `/e_stop` arrête tout.
+
+## Réglages à faire sur le robot
+
+- **Odométrie** : `wheel_separation_multiplier` (TODO) ; l'EKF prend la rotation du gyroscope,
+  ce qui compense déjà une grande partie du glissement en virage.
+- **Vitesse** : `desired_linear_vel` (contrôleur) et `max_velocity` (`velocity_smoother`).
+- **Distance aux obstacles** : `inflation_radius` (0,45 m) des deux costmaps. Plus petit : passe
+  dans les portes étroites, mais frôle les murs.
+- **Pi trop chargé** (`controller_server` en retard dans les logs) : baisser
+  `controller_frequency`, `update_frequency` des costmaps.
+
+## Simulation sur le PC
+
+La navigation se teste sans robot, avec le matériel simulé (`use_mock_hardware:=true`) et un
+`/scan` simulé ou enregistré (`ros2 bag play`) : voir [developpement.md](developpement.md#station-pc)
+(PC seul, sans `_ROBOT_IP`).

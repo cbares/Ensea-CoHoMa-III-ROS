@@ -127,6 +127,39 @@ services:
       RMW_IMPLEMENTATION: rmw_zenoh_cpp
     restart: unless-stopped  # starts with the Pi
 
+  # Mapping and navigation (slam_toolbox, Nav2, exploration): only with --profile nav.
+  # Mode in .env, _NAV_ARGS (launch/navigation.launch.py), e.g.
+  #   _NAV_ARGS=explore:=true save_map:=/home/theseus/maps/home
+  #   _NAV_ARGS=slam_mode:=localization map:=/home/theseus/maps/home
+  nav_container:
+    image: ros_modelibot
+    pull_policy: never  # built by modelibot_container
+    profiles: [nav]
+    depends_on:
+      - zenoh_router
+      - modelibot_container
+    environment: *ros-env
+    volumes:
+      - ../modelidar:/home/$_ROS_USER/ws/src/modelidar:ro
+      - ../maps:/home/$_ROS_USER/maps  # maps saved by slam_toolbox
+    network_mode: "host"
+    ipc: "host"
+    user: $_ROS_USER
+    restart: unless-stopped
+    command: ros2 launch modelidar navigation.launch.py ${_NAV_ARGS:-}
+
+  # Websocket (port 9090) for the web interface: topics, services, actions (roslibjs).
+  rosbridge_container:
+    image: ros_modelibot
+    pull_policy: never  # built by modelibot_container
+    depends_on:
+      - zenoh_router
+    environment: *ros-env
+    network_mode: "host"
+    user: $_ROS_USER
+    restart: unless-stopped
+    command: ros2 launch rosbridge_server rosbridge_websocket_launch.xml
+
   # GPS (gpsd, RTK): only with --profile gps.
   gpsd_server_container:
     image: gps_server_modelibot

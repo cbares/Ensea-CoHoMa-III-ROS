@@ -86,6 +86,17 @@ install(
   DESTINATION lib/${PROJECT_NAME}
   RENAME calibrate_magnetometer
 )
+# Navigation (launch/navigation.launch.py): frontier exploration, waypoints for rosbridge
+install(
+  PROGRAMS modelidar/explore.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME explore
+)
+install(
+  PROGRAMS modelidar/waypoint_bridge.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME waypoint_bridge
+)
 
 
 install(TARGETS modelidar

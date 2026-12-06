@@ -15,7 +15,7 @@ renvoie la vitesse et la position des roues par une liaison série.
 | [send_udp/](send_udp/) | Envoi de la position GPS en UDP vers l'IHM |
 | [docker/](docker/) | Image ROS, `compose.yaml` (conteneurs du robot), `compose.pc.yaml` (PC) |
 | [.devcontainer/](.devcontainer/) | Conteneur de développement VS Code (`station` de `docker/compose.pc.yaml`) |
-| [docs/](docs/) | [Installation du robot](docs/installation.md), [développement](docs/developpement.md), [boîtiers GPS « perdrix »](docs/perdrix.md) |
+| [docs/](docs/) | [Installation du robot](docs/installation.md), [développement](docs/developpement.md), [cartographie et navigation](docs/navigation.md), [boîtiers GPS « perdrix »](docs/perdrix.md) |
 
 Après un clone, récupérer les sous-modules :
 
@@ -35,6 +35,8 @@ routeur `zenoh_router` (port 7447).
 | `imu_container` | IMU MPU9250 : `/imu/data_raw`, `/imu/mag` | toujours |
 | `imu_filter_container` | Orientation de l'IMU (filtre de Madgwick) : `/imu/data` | toujours |
 | `lslidar_container` | Lidar : `/scan` | toujours |
+| `rosbridge_container` | Websocket rosbridge (port 9090) pour les interfaces web | toujours |
+| `nav_container` | SLAM (slam_toolbox), Nav2, exploration, waypoints (`navigation.launch.py`, `_NAV_ARGS`) | `--profile nav` |
 | `gpsd_server_container` | gpsd, RTK, envoi UDP | `--profile gps` |
 
 ```sh
@@ -96,6 +98,7 @@ Les messages sont des `TwistStamped`. La téléopération est décrite dans
 - [docs/installation.md](docs/installation.md) : préparer le Raspberry Pi du robot.
 - [docs/developpement.md](docs/developpement.md) : conteneur de dev, compilation, simulation,
   téléopération, navigation, dépannage.
+- [docs/navigation.md](docs/navigation.md) : cartographie automatique, waypoints (RViz, rosbridge).
 - [docs/perdrix.md](docs/perdrix.md) : boîtiers GPS + LoRa « perdrix ».
 - [modelidar/firmware/README.md](modelidar/firmware/README.md) : carte moteurs, protocole série,
   régulation.

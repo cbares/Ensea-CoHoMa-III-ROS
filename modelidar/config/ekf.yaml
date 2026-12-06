@@ -1,0 +1,39 @@
+# Odometry: EKF of robot_localization, wheels + IMU -> /odometry/filtered and TF
+# odom -> base_footprint (instead of the diff_drive_controller, enable_odom_tf: false).
+# The wheels give the forward speed; the gyroscope gives the rotation speed, much better
+# than the wheels of a skid steer robot (they slip when it turns).
+# Started by launch/modelidar.launch.py.
+ekf_filter_node:
+  ros__parameters:
+    frequency: 30.0
+    sensor_timeout: 0.2
+    two_d_mode: true  # flat ground: z, roll, pitch ignored
+    publish_tf: true
+    map_frame: map
+    odom_frame: odom
+    base_link_frame: base_footprint
+    world_frame: odom
+
+    # Wheels (diff_drive_controller): vx, vy (always 0: the robot cannot slide sideways),
+    # vyaw. Order: x y z, roll pitch yaw, vx vy vz, vroll vpitch vyaw, ax ay az.
+    odom0: /modelidar_base_controller/odom
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  true,  false,
+                   false, false, true,
+                   false, false, false]
+    odom0_differential: false
+    odom0_queue_size: 5
+
+    # IMU (Madgwick filter): rotation speed only. Its yaw is not absolute without
+    # magnetometer (config/imu_filter.yaml), and its accelerations are too noisy for the
+    # position.
+    imu0: /imu/data
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  false, false, true,
+                  false, false, false]
+    imu0_differential: false
+    imu0_queue_size: 5
+    imu0_remove_gravitational_acceleration: true

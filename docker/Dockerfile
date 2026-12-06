@@ -49,8 +49,16 @@ RUN apt-get update && apt-get install -y ros-${ROS_DISTRO}-rmw-cyclonedds-cpp ro
 ENV RMW_IMPLEMENTATION=rmw_zenoh_cpp
 
 RUN apt-get update && apt-get install -y ros-${ROS_DISTRO}-slam-toolbox ros-${ROS_DISTRO}-nav2-route
+# Navigation (modelidar/launch/navigation.launch.py): odometry EKF, websocket for the web interface
+RUN apt-get update && apt-get install -y ros-${ROS_DISTRO}-robot-localization ros-${ROS_DISTRO}-rosbridge-server python3-scipy
 
 RUN apt-get update && apt-get install -y ros-${ROS_DISTRO}-sdformat-urdf
+
+# Packages installed by the later RUN lines may bring newer versions of shared ROS
+# libraries (e.g. diagnostic_updater) than the ones the earlier lines were built against:
+# bring everything to the same snapshot (full-upgrade: with their new dependencies), or a
+# node may fail with "undefined symbol".
+RUN apt-get update && apt-get full-upgrade -y
 
 ENV RCUTILS_COLORIZED_OUTPUT=1
 USER ${USERNAME}

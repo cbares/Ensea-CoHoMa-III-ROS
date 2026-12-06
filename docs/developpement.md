@@ -146,16 +146,13 @@ Paramètres : `Lslidar_ROS2_driver/lslidar_driver/params/lsx10.yaml` (port séri
 
 ## Navigation (Nav2, SLAM)
 
+Voir [navigation.md](navigation.md). Test sans robot, dans la station :
+
 ```sh
-ros2 launch slam_toolbox online_sync_launch.py
-ros2 launch nav2_bringup navigation_launch.py
+ros2 launch modelidar modelidar.launch.py use_mock_hardware:=true gui:=false
+ros2 bag play <enregistrement contenant /scan>     # ou un lidar simulé
+ros2 launch modelidar navigation.launch.py         # explore:=true pour l'exploration
 rviz2 -d /opt/ros/jazzy/share/nav2_bringup/rviz/nav2_default_view.rviz
-```
-
-Erreur rencontrée, à résoudre (horloges ou fréquence des TF) :
-
-```log
-[rviz2]: Lookup would require extrapolation into the future. ... from frame [lidar] to frame [map]
 ```
 
 ## Foxglove
