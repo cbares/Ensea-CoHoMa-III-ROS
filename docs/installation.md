@@ -111,9 +111,9 @@ cp docker/env.example docker/.env    # adapter _ROS_USER, _I2C_GID, _ROS_DOMAIN_
 docker compose -f docker/compose.yaml up -d --build
 ```
 
-`zenoh_router`, `imu_container` et `gpsd_server_container` ont `restart: unless-stopped` : ils
-redémarrent avec le Pi. `modelibot_container` et `lslidar_container` non : les relancer avec
-`up -d` après un redémarrage.
+Tous les services du robot ont `restart: unless-stopped` : ils redémarrent avec le Pi.
+`modelibot_container` démarre sans RViz (`gui:=false`) : RViz tourne sur le PC
+(`docker/compose.pc.yaml`).
 
 Mise à jour :
 

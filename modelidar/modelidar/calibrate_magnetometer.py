@@ -85,7 +85,9 @@ class MagnetometerCalibration(Node):
         self.samples.append((msg.magnetic_field.x, msg.magnetic_field.y, msg.magnetic_field.z))
 
     def elapsed(self):
-        return 0.0 if self.start is None else (self.get_clock().now() - self.start).nanoseconds * 1e-9
+        if self.start is None:
+            return 0.0
+        return (self.get_clock().now() - self.start).nanoseconds * 1e-9
 
     def send_rotation(self, speed):
         cmd = TwistStamped()
@@ -132,7 +134,8 @@ class MagnetometerCalibration(Node):
                  'negative: it points down)')
 
         if coverage < MIN_COVERAGE_DEG:
-            log.error(f'Only {coverage:.0f}° covered: turn at least one full turn, and start again.')
+            log.error(f'Only {coverage:.0f}° covered: turn at least one full turn, '
+                      'and start again.')
             return
         if ellipse > 1.3:
             log.warn(f'The points draw an ellipse (ratio {ellipse:.2f}): strong soft iron, '

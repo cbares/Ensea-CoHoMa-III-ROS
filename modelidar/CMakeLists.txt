@@ -39,7 +39,8 @@ add_library(
   hardware/modelidar_system.cpp
 )
 
-target_link_libraries(modelidar PRIVATE cxx-serial)
+# PUBLIC: the public header modelidar_comms.hpp includes serial.h
+target_link_libraries(modelidar PUBLIC cxx-serial)
 
 target_compile_features(modelidar PUBLIC cxx_std_17)
 target_include_directories(modelidar PUBLIC
@@ -115,5 +116,5 @@ endif()
 
 ## EXPORTS
 ament_export_targets(export_modelidar HAS_LIBRARY_TARGET)
-ament_export_dependencies(${THIS_PACKAGE_INCLUDE_DEPENDS})
+ament_export_dependencies(${THIS_PACKAGE_INCLUDE_DEPENDS} cxx-serial)
 ament_package()

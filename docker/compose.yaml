@@ -63,7 +63,9 @@ services:
     pid: "host"
     user: $_ROS_USER
     tty: true
-    #command: "ros2 launch modelidar modelidar.launch.py use_mock_hardware:=true gui:=false"
+    # Starts with the Pi. No RViz on the robot (no screen): it runs on the PC (compose.pc.yaml).
+    restart: unless-stopped
+    command: ros2 launch modelidar modelidar.launch.py gui:=false
 
   # IMU MPU9250 on I2C bus 1. Calibrates at start: the robot must stay still and flat.
   imu_container:
@@ -123,6 +125,7 @@ services:
       - zenoh_router
     environment:
       RMW_IMPLEMENTATION: rmw_zenoh_cpp
+    restart: unless-stopped  # starts with the Pi
 
   # GPS (gpsd, RTK): only with --profile gps.
   gpsd_server_container:

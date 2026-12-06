@@ -85,16 +85,16 @@ TEST(Wheel, TicksToRadians)
   w.setup("left_wheel_joint", 544);
   EXPECT_EQ(w.position_name, "left_wheel_joint/position");
   EXPECT_EQ(w.velocity_name, "left_wheel_joint/velocity");
-  w.zero(0);
+  w.attach(0);
   EXPECT_NEAR(w.position(544), 2.0 * M_PI, 1e-12);
   EXPECT_NEAR(w.velocity(272.0), M_PI, 1e-12);
 }
 
-TEST(Wheel, ZeroOnConfigure)
+TEST(Wheel, OriginOnFirstConfigure)
 {
   modelidar::Wheel w;
   w.setup("j", 544);
-  w.zero(1000);  // the firmware was already counting
+  w.attach(1000);  // the firmware was already counting
   EXPECT_DOUBLE_EQ(w.position(1000), 0.0);
   EXPECT_NEAR(w.position(1272), M_PI, 1e-12);
 }
@@ -103,9 +103,26 @@ TEST(Wheel, PositionContinuousAcrossFirmwareRestart)
 {
   modelidar::Wheel w;
   w.setup("j", 544);
-  w.zero(0);
+  w.attach(0);
   const double before = w.position(5440);  // 10 turns
   w.firmware_restarted();                  // the firmware counts from 0 again
   EXPECT_DOUBLE_EQ(w.position(0), before);
   EXPECT_NEAR(w.position(544), before + 2.0 * M_PI, 1e-12);
+}
+
+TEST(Wheel, PositionContinuousAcrossReconfigure)
+{
+  modelidar::Wheel w;
+  w.setup("j", 544);
+  w.attach(1000);
+  const double before = w.position(1000 + 5440);  // 10 turns
+  // Unplugged then configured again: same firmware run (it went on counting) ...
+  w.attach(1000 + 5440 + 272);
+  EXPECT_DOUBLE_EQ(w.position(1000 + 5440 + 272), before);
+  EXPECT_NEAR(w.position(1000 + 5440 + 544), before + M_PI, 1e-12);
+  // ... or restarted firmware (counts from 0 again)
+  const double now = w.position(1000 + 5440 + 544);
+  w.attach(0);
+  EXPECT_DOUBLE_EQ(w.position(0), now);
+  EXPECT_NEAR(w.position(-544), now - 2.0 * M_PI, 1e-12);
 }

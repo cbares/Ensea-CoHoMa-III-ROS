@@ -16,9 +16,10 @@
   <depend>rclcpp_lifecycle</depend>
   <!-- Serial library (apt: libcxx-serial-dev). No official rosdep key: see rosdep.yaml. -->
   <depend>cxx-serial</depend>
+  <!-- CMakeLists.txt checks its version (ros2_control 4.x); also used by the launch files -->
+  <depend>controller_manager</depend>
 
   <!-- launch/modelidar.launch.py -->
-  <exec_depend>controller_manager</exec_depend>
   <exec_depend>controller_manager_msgs</exec_depend>
   <exec_depend>lifecycle_msgs</exec_depend>
   <exec_depend>mpu9250driver</exec_depend>

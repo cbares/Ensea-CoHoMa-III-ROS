@@ -25,10 +25,18 @@ public:
     position_name = name + "/" + hardware_interface::HW_IF_POSITION;
   }
 
-  /// Makes the current firmware position the origin (on configure).
-  void zero(long ticks)
+  /// On configure. The first time, the current firmware position becomes the origin.
+  /// After that (reconfigure after an error or an unplug), the position goes on from the
+  /// last one given to the controllers: a jump would make the odometry jump too. The
+  /// firmware may have restarted meanwhile, and its boot message is then lost.
+  void attach(long ticks)
   {
-    offset_ = -ticks;
+    if (attached_) {
+      offset_ += last_ticks_ - ticks;
+    } else {
+      offset_ = -ticks;
+      attached_ = true;
+    }
     last_ticks_ = ticks;
   }
 
@@ -53,6 +61,7 @@ private:
   double rad_per_count_ = 0.0;
   long offset_ = 0;
   long last_ticks_ = 0;
+  bool attached_ = false;
 };
 
 }  // namespace modelidar

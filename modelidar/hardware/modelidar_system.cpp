@@ -200,10 +200,11 @@ hardware_interface::CallbackReturn ModelidarSystemHardware::on_configure(
     return hardware_interface::CallbackReturn::FAILURE;
   }
 
-  // Wheel positions start at 0 for the controllers.
+  // Wheel positions start at 0 for the controllers, and go on from their last value after
+  // a reconfigure (Wheel::attach).
   comms_.take_reset();
-  left_wheel_.zero(state.left.position);
-  right_wheel_.zero(state.right.position);
+  left_wheel_.attach(state.left.position);
+  right_wheel_.attach(state.right.position);
   read_failures_ = 0;
   write_failures_ = 0;
   apply_state(state);
