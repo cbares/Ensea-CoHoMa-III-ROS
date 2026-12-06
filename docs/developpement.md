@@ -114,6 +114,27 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args \
 Les vitesses de la manette sont dans [config/joystick.yaml](../modelidar/config/joystick.yaml),
 les priorités dans [config/twist-mux.yaml](../modelidar/config/twist-mux.yaml).
 
+## IMU
+
+`/imu/data_raw` et `/imu/mag` viennent du driver MPU9250, `/imu/data` (orientation) du filtre
+de Madgwick ([config/imu_filter.yaml](../modelidar/config/imu_filter.yaml)).
+
+### Calibrer le magnétomètre
+
+Sans calibration, le filtre n'utilise pas le magnétomètre : le cap dérive lentement. Pour un cap
+absolu, mesurer le champ ajouté par le robot (moteurs, batterie), robot assemblé, à plat, loin
+des masses métalliques :
+
+```sh
+ros2 run modelidar calibrate_magnetometer                       # tourner le robot à la main, 2 tours en 60 s
+ros2 run modelidar calibrate_magnetometer --ros-args -p rotate_speed:=0.5   # le robot tourne seul
+```
+
+Le script affiche les lignes `mag_bias_x/y` et `use_mag: true` à recopier dans
+`config/imu_filter.yaml`, puis : `docker compose -f docker/compose.yaml restart imu_filter_container`.
+Il signale une couverture insuffisante (moins de 300°), des points dispersés ou un champ
+anormal. Paramètres : `duration` (60 s), `rotate_speed` (rad/s, 0 = à la main).
+
 ## Lidar
 
 ```sh

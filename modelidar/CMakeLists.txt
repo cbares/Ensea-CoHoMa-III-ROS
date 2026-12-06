@@ -79,6 +79,12 @@ install(
   DESTINATION lib/${PROJECT_NAME}
   RENAME board_supervisor
 )
+# Hard iron calibration of the magnetometer: ros2 run modelidar calibrate_magnetometer
+install(
+  PROGRAMS modelidar/calibrate_magnetometer.py
+  DESTINATION lib/${PROJECT_NAME}
+  RENAME calibrate_magnetometer
+)
 
 
 install(TARGETS modelidar
