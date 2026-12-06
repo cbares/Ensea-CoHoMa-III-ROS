@@ -54,9 +54,10 @@ RUN apt-get update && apt-get install -y ros-${ROS_DISTRO}-robot-localization ro
 
 RUN apt-get update && apt-get install -y ros-${ROS_DISTRO}-sdformat-urdf
 # Camera (libcamera, Raspberry Pi support included), MJPEG stream for web pages, JPEG images
-# in RViz
+# in RViz, calibration (on the PC)
 RUN apt-get update && apt-get install -y ros-${ROS_DISTRO}-camera-ros \
-    ros-${ROS_DISTRO}-web-video-server ros-${ROS_DISTRO}-compressed-image-transport
+    ros-${ROS_DISTRO}-web-video-server ros-${ROS_DISTRO}-compressed-image-transport \
+    ros-${ROS_DISTRO}-camera-calibration
 
 # Packages installed by the later RUN lines may bring newer versions of shared ROS
 # libraries (e.g. diagnostic_updater) than the ones the earlier lines were built against:

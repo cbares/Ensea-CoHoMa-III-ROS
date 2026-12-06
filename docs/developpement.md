@@ -162,6 +162,48 @@ ros2 param set /camera AeExposureMode 1         # exemple
 - Logs au démarrage : `docker compose -f docker/compose.yaml logs camera_container`.
   `no cameras available` : voir [installation.md](installation.md#caméra-mipi).
 
+### Calibration de la caméra
+
+Nécessaire pour la vision (marqueurs ArUco, mesures) : focale, centre optique et distorsion de
+l'objectif, publiés sur `/camera/camera_info`. Valable pour une résolution (640 × 480) : à refaire
+si `width`/`height` changent dans [config/camera.yaml](../modelidar/config/camera.yaml).
+
+1. **Damier** : imprimer par exemple le
+   [motif d'OpenCV](https://github.com/opencv/opencv/blob/4.x/doc/pattern.png) (9 × 6 coins
+   intérieurs), à 100 %, le coller bien à plat sur un carton. Mesurer un carré à la règle
+   (l'imprimante peut changer l'échelle).
+2. **Sur le PC, dans la station** (fenêtre graphique). L'image compressée traverse le Wi-Fi, puis
+   est décompressée sur le PC (l'image brute ferait environ 14 Mo/s) :
+
+   ```sh
+   ros2 run image_transport republish --ros-args -p in_transport:=compressed -p out_transport:=raw \
+     -r in/compressed:=/camera/image_raw/compressed -r out:=/camera_pc/image_raw &
+   ros2 run camera_calibration cameracalibrator --size 9x6 --square 0.024 --no-service-check \
+     --ros-args -r image:=/camera_pc/image_raw
+   ```
+
+   `--size` : coins intérieurs (pas les carrés) ; `--square` : côté d'un carré en mètres.
+3. **Montrer le damier** à la caméra : partout dans l'image (bords et coins compris), près et
+   loin, incliné dans tous les sens, en le tenant immobile à chaque pose. Les barres X, Y, Size,
+   Skew passent au vert ; **CALIBRATE** (une minute ou plus), vérifier que l'image affichée est
+   bien redressée, puis **SAVE** : `/tmp/calibrationdata.tar.gz`.
+4. **Enregistrer dans le dépôt** (toujours dans la station) :
+
+   ```sh
+   tar xzf /tmp/calibrationdata.tar.gz -C /tmp ost.yaml
+   cp /tmp/ost.yaml ~/ws/src/modelidar/config/camera_info.yaml
+   ```
+
+   et dans [config/camera.yaml](../modelidar/config/camera.yaml) :
+
+   ```yaml
+       camera_info_url: file:///home/theseus/ws/src/modelidar/config/camera_info.yaml
+   ```
+
+5. Commiter, `git pull` sur le Pi, `docker compose -f docker/compose.yaml restart camera_container`.
+   Vérifier : `ros2 topic echo --once /camera/camera_info --field k` (plus que des zéros), et plus
+   de `Camera calibration file ... not found` dans les logs.
+
 ## Navigation (Nav2, SLAM)
 
 Voir [navigation.md](navigation.md). Test sans robot, dans la station :
