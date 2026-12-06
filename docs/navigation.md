@@ -92,6 +92,22 @@ Avec `navigation.rviz` :
 En `slam_mode:=localization`, le robot doit d'abord être placé sur la carte s'il ne démarre pas
 à l'endroit où elle a commencé : **2D Pose Estimate**.
 
+### Page web du robot
+
+`http://<ip-du-pi>:8000` (`web_container`, fichiers dans [modelidar/web/](../modelidar/web/)) :
+
+- carte, position du robot, chemin prévu par Nav2 ; molette : zoom, glisser : déplacer ;
+- **clic sur la carte** : ajoute un waypoint ; **Envoyer** : le robot les visite dans l'ordre (chaque
+  point orienté vers le suivant) ; l'état de la mission s'affiche dans la liste ;
+- vitesse, état de l'exploration (pause, reprise) ;
+- flux de la caméra ;
+- **ARRÊT** : verrouille `twist_mux` (`/e_stop`), plus aucune commande ne passe, manette comprise ;
+  **LIBÉRER** pour reprendre.
+
+Elle passe par rosbridge (port 9090) et `web_video_server` (port 8080) de la machine qui la sert.
+Autres adresses : `?ws=ws://<ip>:9090&video=http://<ip>:8080/stream?topic=...`. Elle fonctionne sans
+Internet (roslibjs est dans `web/vendor/`).
+
 ### rosbridge (interface web)
 
 `rosbridge_container` ouvre un websocket sur le port 9090 du Pi. Les waypoints passent par des
@@ -115,8 +131,9 @@ new ROSLIB.Topic({ros, name: '/waypoints/status', messageType: 'std_msgs/String'
   .subscribe(m => console.log(JSON.parse(m.data)));
 ```
 
-La carte (`/map`, `nav_msgs/OccupancyGrid`) et la position (`/odometry/filtered`, ou TF
-`map → base_footprint`) sont lisibles de la même façon pour l'affichage.
+La carte (`/map`, `nav_msgs/OccupancyGrid`) et la position du robot sur la carte (`/robot_pose`,
+`geometry_msgs/PoseStamped`, 5 Hz, publiée par `waypoint_bridge`) sont lisibles de la même façon
+pour l'affichage ([web/app.js](../modelidar/web/app.js) en est un exemple).
 
 Un waypoint inaccessible est sauté (`missed`) ; les suivants sont faits.
 

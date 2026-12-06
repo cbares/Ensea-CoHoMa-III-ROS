@@ -201,6 +201,19 @@ services:
     restart: unless-stopped
     command: ros2 launch rosbridge_server rosbridge_websocket_launch.xml
 
+  # Web page of the robot (modelidar/web): map, waypoints, camera. http://<robot>:8000
+  # Static files; the page talks to rosbridge (9090) and web_video_server (8080).
+  web_container:
+    image: ros_modelibot
+    pull_policy: never  # built by modelibot_container
+    volumes:
+      - ../modelidar/web:/home/$_ROS_USER/web:ro
+    network_mode: "host"
+    user: $_ROS_USER
+    restart: unless-stopped
+    entrypoint: []
+    command: python3 -m http.server 8000 --directory /home/${_ROS_USER}/web
+
   # GPS (gpsd, RTK): only with --profile gps.
   gpsd_server_container:
     image: gps_server_modelibot

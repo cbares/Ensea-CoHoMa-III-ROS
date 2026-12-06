@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modelibot</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/roslib-1.4.1.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Modelibot</h1>
+    <span id="connection" class="badge off">déconnecté</span>
+    <button id="estop" class="estop" disabled>ARRÊT</button>
+  </header>
+
+  <main>
+    <section class="map-panel">
+      <div class="toolbar">
+        <button id="zoom-in" title="Zoom avant">+</button>
+        <button id="zoom-out" title="Zoom arrière">−</button>
+        <button id="fit" title="Toute la carte">Carte entière</button>
+        <label><input type="checkbox" id="follow" checked> Suivre le robot</label>
+        <span class="hint">Clic : ajouter un waypoint · glisser : déplacer · molette : zoom</span>
+      </div>
+      <canvas id="map"></canvas>
+      <div id="map-empty" class="overlay">Pas de carte (navigation arrêtée ?)</div>
+    </section>
+
+    <aside>
+      <section class="card">
+        <h2>Caméra</h2>
+        <img id="video" alt="">
+        <div id="video-error" class="muted" hidden>Pas de flux vidéo</div>
+      </section>
+
+      <section class="card">
+        <h2>Robot</h2>
+        <dl>
+          <dt>Position</dt><dd id="pose">–</dd>
+          <dt>Vitesse</dt><dd id="speed">–</dd>
+          <dt>Exploration</dt><dd id="explore-status">–</dd>
+        </dl>
+        <div class="buttons">
+          <button id="explore-pause" disabled>Pause exploration</button>
+          <button id="explore-resume" disabled>Reprendre</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Waypoints</h2>
+        <div id="mission" class="muted">Aucune mission</div>
+        <ol id="waypoints"></ol>
+        <div class="buttons">
+          <button id="wp-send" class="primary" disabled>Envoyer</button>
+          <button id="wp-cancel" disabled>Arrêter la mission</button>
+          <button id="wp-undo">Retirer le dernier</button>
+          <button id="wp-clear">Tout effacer</button>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
