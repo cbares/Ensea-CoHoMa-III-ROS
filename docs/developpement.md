@@ -152,7 +152,7 @@ Voir [navigation.md](navigation.md). Test sans robot, dans la station :
 ros2 launch modelidar modelidar.launch.py use_mock_hardware:=true gui:=false
 ros2 bag play <enregistrement contenant /scan>     # ou un lidar simulé
 ros2 launch modelidar navigation.launch.py         # explore:=true pour l'exploration
-rviz2 -d /opt/ros/jazzy/share/nav2_bringup/rviz/nav2_default_view.rviz
+rviz2 -d $(ros2 pkg prefix modelidar)/share/modelidar/urdf/navigation.rviz
 ```
 
 ## Foxglove

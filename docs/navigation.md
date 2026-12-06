@@ -42,8 +42,13 @@ Le dossier [maps/](../maps/) du dépôt est monté dans le conteneur sous `~/map
 Sur le PC ([station](developpement.md#station-pc)) :
 
 ```sh
-rviz2 -d /opt/ros/jazzy/share/nav2_bringup/rviz/nav2_default_view.rviz
+rviz2 -d $(ros2 pkg prefix modelidar)/share/modelidar/urdf/navigation.rviz
 ```
+
+[navigation.rviz](../modelidar/urdf/navigation.rviz) reprend la vue de Nav2
+(`nav2_bringup/rviz/nav2_default_view.rviz`) : carte, scan, costmaps, chemins, outils **Nav2 Goal**
+et **2D Pose Estimate**, panneau **Navigation 2**. Il y ajoute la trajectoire de l'odométrie
+filtrée (`/odometry/filtered`) et l'IMU (désactivée, à cocher au besoin).
 
 ## Cartographie automatique
 
@@ -78,7 +83,7 @@ ros2 service call /slam_toolbox/save_map slam_toolbox/srv/SaveMap "{name: {data:
 
 ### RViz
 
-Avec `nav2_default_view.rviz` :
+Avec `navigation.rviz` :
 
 - **Nav2 Goal** (barre d'outils) : un but, le robot y va ;
 - **Waypoint / Nav Through Poses Mode** (panneau Navigation 2), puis plusieurs **Nav2 Goal**,
