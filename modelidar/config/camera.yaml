@@ -15,3 +15,5 @@ camera:
     jpeg_quality: 80        # /camera/image_raw/compressed (Wi-Fi, RViz, web)
     # 15 images/s: frame duration min and max, in µs
     FrameDurationLimits: [66666, 66666]
+    camera_info_url: file:///home/theseus/ws/src/modelidar/config/camera_info.yaml
+
