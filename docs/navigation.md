@@ -127,6 +127,14 @@ Un waypoint inaccessible est sauté (`missed`) ; les suivants sont faits.
 - `collision_monitor` ralentit puis arrête avant un obstacle vu par le lidar.
 - `twist_mux` : la manette et le clavier passent avant Nav2 ; `/e_stop` arrête tout.
 
+## Lidar et slam_toolbox
+
+slam_toolbox exige le même nombre de points dans tous les scans : sinon il les rejette
+(`LaserRangeScan contains 1424 range readings, expected 1422`), ne publie pas `/map`, et la
+costmap globale reste à sa taille par défaut (5 × 5 m depuis le départ). Le M10P mesure un nombre
+de points qui varie avec la vitesse du moteur : le driver les range dans `scan_points: 1440`
+cases fixes (0,25°, `Lslidar_ROS2_driver/lslidar_driver/params/lsx10.yaml`).
+
 ## Réglages à faire sur le robot
 
 - **Odométrie** : `wheel_separation_multiplier` (TODO) ; l'EKF prend la rotation du gyroscope,
