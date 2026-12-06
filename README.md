@@ -35,6 +35,8 @@ routeur `zenoh_router` (port 7447).
 | `imu_container` | IMU MPU9250 : `/imu/data_raw`, `/imu/mag` | toujours |
 | `imu_filter_container` | Orientation de l'IMU (filtre de Madgwick) : `/imu/data` | toujours |
 | `lslidar_container` | Lidar : `/scan` | toujours |
+| `camera_container` | Caméra MIPI (libcamera) : `/camera/image_raw`, `/camera/image_raw/compressed` | toujours |
+| `web_video_container` | Flux MJPEG de la caméra pour les pages web (port 8080) | toujours |
 | `rosbridge_container` | Websocket rosbridge (port 9090) pour les interfaces web | toujours |
 | `nav_container` | SLAM (slam_toolbox), Nav2, exploration, waypoints (`navigation.launch.py`, `_NAV_ARGS`) | `--profile nav` |
 | `gpsd_server_container` | gpsd, RTK, envoi UDP | `--profile gps` |

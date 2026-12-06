@@ -115,6 +115,47 @@ services:
       --ros-args -r __node:=imu_filter
       --params-file /home/${_ROS_USER}/ws/install/modelidar/share/modelidar/config/imu_filter.yaml
 
+  # Camera on the MIPI connector (libcamera): /camera/image_raw, /camera/image_raw/compressed,
+  # /camera/camera_info. Settings: modelidar/config/camera.yaml.
+  camera_container:
+    image: ros_modelibot
+    pull_policy: never  # built by modelibot_container
+    depends_on:
+      - zenoh_router
+    environment: *ros-env
+    volumes:
+      - ../modelidar:/home/$_ROS_USER/ws/src/modelidar:ro
+      # libcamera: sensor (unicam), ISP (bcm2835-isp) and buffers (/dev/dma_heap)
+      - /dev:/dev:bind
+      - /run/udev:/run/udev:ro
+    privileged: true
+    network_mode: "host"
+    ipc: "host"
+    user: $_ROS_USER
+    # /dev/video*, /dev/media*, /dev/dma_heap/* belong to the host's video group
+    # (getent group video): set _VIDEO_GID in .env.
+    group_add:
+      - "${_VIDEO_GID:-44}"
+    restart: unless-stopped
+    command: >-
+      /opt/ros/jazzy/lib/camera_ros/camera_node
+      --ros-args -r __node:=camera
+      --params-file /home/${_ROS_USER}/ws/install/modelidar/share/modelidar/config/camera.yaml
+
+  # Camera for web pages, MJPEG over HTTP (port 8080), without re-encoding:
+  #   <img src="http://<robot>:8080/stream?topic=/camera/image_raw&type=ros_compressed">
+  web_video_container:
+    image: ros_modelibot
+    pull_policy: never  # built by modelibot_container
+    depends_on:
+      - zenoh_router
+      - camera_container
+    environment: *ros-env
+    network_mode: "host"
+    user: $_ROS_USER
+    restart: unless-stopped
+    command: /opt/ros/jazzy/lib/web_video_server/web_video_server --ros-args -p port:=8080
+
   # Lidar: defined in its own repository, which can also run it alone (tests with other
   # robots). Here it uses the robot's router and settings.
   lslidar_container:

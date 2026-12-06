@@ -144,6 +144,24 @@ ros2 topic hz /scan
 
 Paramètres : `Lslidar_ROS2_driver/lslidar_driver/params/lsx10.yaml` (port série, topic, frame).
 
+## Caméra
+
+`camera_container` (camera_ros, libcamera) publie l'image en 640 × 480 à 15 images/s
+([config/camera.yaml](../modelidar/config/camera.yaml)) :
+
+```sh
+ros2 topic hz /camera/image_raw/compressed
+ros2 param list /camera                         # contrôles libcamera : ExposureTime, AeEnable...
+ros2 param set /camera AeExposureMode 1         # exemple
+```
+
+- RViz : affichage **Image**, topic `/camera/image_raw`, transport `compressed` (léger en Wi-Fi).
+- Page web : `http://<ip-du-pi>:8080/stream?topic=/camera/image_raw&type=ros_compressed`
+  (`web_video_container`, le JPEG de la caméra sans réencodage) ; liste des flux :
+  `http://<ip-du-pi>:8080/`.
+- Logs au démarrage : `docker compose -f docker/compose.yaml logs camera_container`.
+  `no cameras available` : voir [installation.md](installation.md#caméra-mipi).
+
 ## Navigation (Nav2, SLAM)
 
 Voir [navigation.md](navigation.md). Test sans robot, dans la station :

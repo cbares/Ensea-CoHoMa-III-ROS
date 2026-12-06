@@ -55,6 +55,26 @@ propriétaire de `/dev/i2c-1`, à mettre dans `_I2C_GID` de `docker/.env` :
 getent group i2c    # i2c:x:994:... -> _I2C_GID=994
 ```
 
+### Caméra (MIPI)
+
+Caméra Module v1 (OV5647) sur le connecteur CAMERA, pilotée par libcamera (pas l'ancienne pile du
+firmware). Dans `/boot/firmware/config.txt` :
+
+```ini
+#start_x=1               # ancienne pile caméra : incompatible avec libcamera
+camera_auto_detect=1
+```
+
+Après redémarrage, `sudo dmesg | grep ov5647` montre le capteur et `/dev/video0` s'appelle
+`unicam-image` (`cat /sys/class/video4linux/video0/name`). La règle udev ci-dessus
+(`99-modelidar.rules`) donne `/dev/dma_heap/*` au groupe `video`, dont le numéro va dans
+`_VIDEO_GID` de `docker/.env` :
+
+```sh
+getent group video          # video:x:44:... -> _VIDEO_GID=44
+ls -l /dev/dma_heap/        # crw-rw---- root video
+```
+
 ### Réseau : Wi-Fi pour l'accès, Ethernet pour le lidar
 
 Le lidar (M10P, Ethernet) a l'adresse `192.168.1.200` et envoie ses mesures en UDP à

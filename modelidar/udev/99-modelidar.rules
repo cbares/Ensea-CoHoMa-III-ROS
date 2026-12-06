@@ -9,3 +9,7 @@
 # the serial number of this one (udevadm info -a -n /dev/ttyACM0 | grep serial):
 #   ATTRS{serial}=="0670FF..."
 SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="374b|374e|374f|3752|3753|3754", SYMLINK+="modelidar", GROUP="dialout", MODE="0660"
+
+# Camera (libcamera): buffers in /dev/dma_heap, root only by default on Ubuntu. Same group as
+# /dev/video* and /dev/media*, given to camera_container (_VIDEO_GID).
+SUBSYSTEM=="dma_heap", GROUP="video", MODE="0660"

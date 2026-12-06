@@ -1,0 +1,13 @@
+# camera_ros (libcamera), camera on the MIPI connector: OV5647 (Camera Module v1).
+# The libcamera controls (exposure, white balance...) are parameters too:
+#   ros2 param list /camera
+camera:
+  ros__parameters:
+    camera: 0               # index (or name) of the camera
+    role: video             # libcamera stream role: video (continuous), viewfinder, still, raw
+    width: 640              # Pi 4 busy with SLAM and Nav2: small images
+    height: 480
+    frame_id: camera_optical_frame
+    jpeg_quality: 80        # /camera/image_raw/compressed (Wi-Fi, RViz, web)
+    # 15 images/s: frame duration min and max, in µs
+    FrameDurationLimits: [66666, 66666]
