@@ -1,9 +1,69 @@
 # Installation du robot (Raspberry Pi)
 
+Procédure complète pour (ré)installer le Pi du robot, dans l'ordre. Le Pi 4 démarre sur une clé
+USB 3 (ou un SSD USB) ; tout ROS tourne dans Docker : le système du Pi ne fournit que le noyau,
+Docker, le réseau et les droits sur les périphériques.
+
+## Avant de réinstaller : sauvegarder
+
+Sur une **nouvelle** clé, en gardant l'ancienne intacte (retour en arrière : la rebrancher).
+Récupérer d'abord de l'ancien système :
+
+| Quoi | Où |
+| --- | --- |
+| Réglages du démarrage (caméra, I2C, USB...) | `/boot/firmware/config.txt`, `/boot/firmware/cmdline.txt` |
+| Réseaux Wi-Fi et connexion du lidar | `/etc/NetworkManager/system-connections/` (avec `sudo`) |
+| Réglages des conteneurs | `~/modelidar_ws/docker/.env` |
+| Cartes enregistrées | `~/modelidar_ws/maps/` |
+| Clé SSH (accès GitHub) | `~/.ssh/` |
+
+```sh
+# sur l'ancien Pi : une archive
+sudo tar czf ~/sauvegarde-pi.tgz /boot/firmware/config.txt /boot/firmware/cmdline.txt \
+  /etc/NetworkManager/system-connections ~/modelidar_ws/docker/.env ~/modelidar_ws/maps ~/.ssh
+sudo chown $USER ~/sauvegarde-pi.tgz
+# sur le PC
+scp pi@<ip-du-pi>:sauvegarde-pi.tgz .
+```
+
+L'archive contient les mots de passe Wi-Fi et la clé SSH : la garder à l'abri, ne pas la
+commiter.
+
 ## Système
 
-Raspberry Pi OS 64 bits (ou Ubuntu), utilisateur avec le même nom que `_ROS_USER` de
-`docker/.env` (par défaut `theseus`).
+### Ubuntu Server sur la clé USB
+
+Avec [Raspberry Pi Imager](https://www.raspberrypi.com/software/) sur le PC : *Raspberry Pi 4*,
+*Other general-purpose OS > Ubuntu > Ubuntu Server 24.04 LTS (64-bit)*, la clé USB comme
+stockage. Dans les réglages (*Edit settings*) :
+
+- nom d'hôte (`raspberry-mobile`), utilisateur et mot de passe : le premier utilisateur a l'UID
+  1000, comme celui des conteneurs (`_ROS_USER`, `theseus` par défaut) ; son nom n'a pas besoin
+  d'être le même ;
+- Wi-Fi (pays `FR`), pour un premier accès sans écran ;
+- *Services* : SSH activé (mot de passe ou clé publique).
+
+Brancher **une seule** clé système : avec deux clés démarrables, le Pi prend la première trouvée.
+Le premier démarrage dure quelques minutes (cloud-init), puis :
+
+```sh
+ssh <utilisateur>@<ip-du-pi>      # adresse donnée par la box (raspberry-mobile.local : avahi-daemon)
+sudo apt update && sudo apt full-upgrade -y && sudo reboot
+```
+
+Firmware de démarrage (EEPROM) à jour, utile au démarrage sur USB :
+
+```sh
+sudo apt install -y rpi-eeprom
+sudo rpi-eeprom-update            # si une mise à jour est proposée : sudo rpi-eeprom-update -a && sudo reboot
+```
+
+Horloge : le Pi n'a pas d'horloge sauvegardée, il se met à l'heure par le réseau. Une heure fausse
+casse les TF entre le Pi et le PC (`Lookup would require extrapolation into the future`) :
+
+```sh
+timedatectl                       # System clock synchronized: yes
+```
 
 ### Alimentation
 
@@ -19,52 +79,97 @@ Bit 0 (`0x1`) : tension trop basse en ce moment. Bit 16 (`0x10000`) : c'est arri
 démarrage. Causes habituelles : régulateur 5 V de 2 ou 3 A, câble USB-C fin, périphériques USB
 alimentés par le Pi (ST-Link, lidar, manette) : les mettre sur un hub alimenté.
 
+### Réglages du démarrage (config.txt)
+
+Dans `/boot/firmware/config.txt`, section `[all]` (comparer avec la sauvegarde de l'ancien
+système) :
+
+```ini
+dtparam=i2c_arm=on        # IMU (I2C, bus 1)
+camera_auto_detect=1      # caméra MIPI par libcamera
+#start_x=1                # ancienne pile caméra : à laisser désactivée (incompatible libcamera)
+```
+
+Reprendre aussi les lignes ajoutées à l'ancien système (par exemple `dtoverlay=dwc2`,
+`enable_uart=1`), puis `sudo reboot`.
+
+Clé ou SSD USB très lent, ou qui se déconnecte (`dmesg` : `uas`, `reset SuperSpeed`) : certains
+adaptateurs USB 3 fonctionnent mal en mode UAS. Relever son identifiant (`lsusb`, par exemple
+`152d:0578`) et ajouter au début de la ligne de `/boot/firmware/cmdline.txt` (une seule ligne) :
+`usb-storage.quirks=152d:0578:u`.
+
+### Réseau : NetworkManager
+
+Ubuntu Server gère le réseau avec netplan et systemd-networkd ; les commandes `nmcli` ci-dessous
+(plusieurs Wi-Fi, connexion du lidar) demandent NetworkManager. À faire avec un accès qui ne passe
+pas par le Wi-Fi (câble Ethernet sur la box, ou écran et clavier) : le Wi-Fi est coupé un
+instant.
+
+```sh
+sudo apt install -y network-manager
+sudo tee /etc/netplan/90-network-manager.yaml > /dev/null <<EOF
+network:
+  version: 2
+  renderer: NetworkManager
+EOF
+sudo chmod 600 /etc/netplan/90-network-manager.yaml
+sudo netplan apply
+nmcli dev status                  # wlan0 et eth0 gérés par NetworkManager
+```
+
+Le Wi-Fi saisi dans Raspberry Pi Imager devient une connexion NetworkManager (`netplan-wlan0-...`).
+Les connexions sauvegardées de l'ancien système peuvent être recopiées dans
+`/etc/NetworkManager/system-connections/` (propriétaire root, droits 600), puis
+`sudo nmcli con reload`. Wi-Fi et lidar : voir [Réseau](#réseau--wi-fi-pour-laccès-ethernet-pour-le-lidar).
+
 ### Docker
 
-Réf. : <https://docs.docker.com/engine/install/debian/>
+Réf. : <https://docs.docker.com/engine/install/ubuntu/> (le même dépôt existe pour Debian et
+Raspberry Pi OS : `$ID` vaut `ubuntu` ou `debian`).
 
 ```sh
 sudo apt-get update
 sudo apt-get install -y ca-certificates curl git
 sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+ID=$(. /etc/os-release && echo "$ID")
+sudo curl -fsSL https://download.docker.com/linux/$ID/gpg -o /etc/apt/keyrings/docker.asc
 sudo chmod a+r /etc/apt/keyrings/docker.asc
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian \
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID \
   $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 sudo apt-get update
 sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 sudo adduser $USER docker    # puis se reconnecter
+docker run --rm hello-world
 ```
 
 ### Carte moteurs (udev)
 
-La carte apparaît sous un nom fixe, `/dev/modelidar`, au lieu de `/dev/ttyACM0`, `ttyACM1`...
+La carte apparaît sous un nom fixe, `/dev/modelidar`, au lieu de `/dev/ttyACM0`, `ttyACM1`... La
+règle ([modelidar/udev/99-modelidar.rules](../modelidar/udev/99-modelidar.rules), qui règle aussi
+les droits de la caméra) s'installe après la récupération du dépôt
+([Dépôt et conteneurs](#dépôt-et-conteneurs)). Vérifier, carte branchée :
 
 ```sh
-sudo cp modelidar/udev/99-modelidar.rules /etc/udev/rules.d/
-sudo udevadm control --reload-rules && sudo udevadm trigger
 ls -l /dev/modelidar
 ```
 
 ### IMU (I2C)
 
-Activer l'I2C (`sudo raspi-config` > Interface Options > I2C), puis relever le numéro du groupe
-propriétaire de `/dev/i2c-1`, à mettre dans `_I2C_GID` de `docker/.env` :
+I2C activé par `dtparam=i2c_arm=on` ([config.txt](#réglages-du-démarrage-configtxt) ; Raspberry Pi
+OS : `sudo raspi-config` > Interface Options > I2C). `i2c-tools` crée le groupe `i2c`, propriétaire
+de `/dev/i2c-*`, dont le numéro va dans `_I2C_GID` de `docker/.env` :
 
 ```sh
-getent group i2c    # i2c:x:994:... -> _I2C_GID=994
+sudo apt install -y i2c-tools
+ls -l /dev/i2c-1            # crw-rw---- root i2c
+getent group i2c            # i2c:x:994:... -> _I2C_GID=994
+sudo i2cdetect -y 1         # IMU : 68 (MPU9250) et 77 (baromètre)
 ```
 
 ### Caméra (MIPI)
 
-Caméra Module v1 (OV5647) sur le connecteur CAMERA, pilotée par libcamera (pas l'ancienne pile du
-firmware). Dans `/boot/firmware/config.txt` :
-
-```ini
-#start_x=1               # ancienne pile caméra : incompatible avec libcamera
-camera_auto_detect=1
-```
-
+Caméra Module v1 (OV5647) sur le connecteur CAMERA (pas DISPLAY), pilotée par libcamera
+(`camera_auto_detect=1`, sans `start_x=1` : voir [config.txt](#réglages-du-démarrage-configtxt)).
 Après redémarrage, `sudo dmesg | grep ov5647` montre le capteur et `/dev/video0` s'appelle
 `unicam-image` (`cat /sys/class/video4linux/video0/name`). La règle udev ci-dessus
 (`99-modelidar.rules`) donne `/dev/dma_heap/*` au groupe `video`, dont le numéro va dans
@@ -124,11 +229,43 @@ EOF
 
 ## Dépôt et conteneurs
 
+Accès GitHub : le dépôt et ses sous-modules sont en SSH (`git@github.com:...`). Clé SSH du Pi
+(ou celle de la sauvegarde, dans `~/.ssh/`, droits 600) ajoutée au compte GitHub
+(*Settings > SSH and GPG keys*) :
+
+```sh
+ssh-keygen -t ed25519 -C raspberry-mobile && cat ~/.ssh/id_ed25519.pub
+ssh -T git@github.com       # Hi <compte>! You've successfully authenticated
+```
+
+Sans clé SSH, en HTTPS : `gh auth login` (ou un gestionnaire d'identifiants), puis
+`git config --global url."https://github.com/".insteadOf git@github.com:`. Ne pas mettre de
+jeton dans les URL : il se retrouve en clair dans `.git/config`.
+
 ```sh
 git clone --recurse-submodules -b modelibot git@github.com:cbares/Ensea-CoHoMa-III-ROS.git ~/modelidar_ws
 cd ~/modelidar_ws
-cp docker/env.example docker/.env    # adapter _ROS_USER, _I2C_GID, _ROS_DOMAIN_ID
+cp docker/env.example docker/.env    # ou la sauvegarde
+sudo cp modelidar/udev/99-modelidar.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+Dans `docker/.env`, vérifier :
+
+| Variable | Valeur |
+| --- | --- |
+| `_ROS_USER` | utilisateur des conteneurs (`theseus`) |
+| `_I2C_GID` | `getent group i2c` |
+| `_VIDEO_GID` | `getent group video` |
+| `_ROS_DOMAIN_ID` | même valeur que le PC |
+| `_NAV_ARGS` | mode de la navigation ([navigation.md](navigation.md)) |
+
+Remettre les cartes sauvegardées dans `maps/`, puis construire et lancer (première fois : 30 à
+45 min sur un Pi 4, dont environ 15 pour libcamera) :
+
+```sh
 docker compose -f docker/compose.yaml up -d --build
+docker compose -f docker/compose.yaml --profile nav up -d    # avec la navigation
 ```
 
 Tous les services du robot ont `restart: unless-stopped` : ils redémarrent avec le Pi.
@@ -156,12 +293,14 @@ docker exec -it modelibot-modelibot_container-1 bash
   ros2 topic hz /imu/data_raw
   ros2 topic hz /imu/data                         # orientation (filtre de Madgwick)
   ros2 topic hz /scan
+  ros2 topic hz /camera/image_raw/compressed      # environ 15 Hz
 ```
 
 - **IMU** : elle se calibre au démarrage, robot immobile et à plat (environ 1000 mesures).
   `Failed to open file descriptor` dans les logs : `_I2C_GID` est faux.
 - **Carte moteurs** : `board_supervisor` active le matériel et les contrôleurs dès que
   `/dev/modelidar` existe, et après un débranchement.
+- **Caméra** : `no cameras available` : voir [Caméra](#caméra-mipi) (config.txt, `_VIDEO_GID`).
 - **Un service redémarre en boucle** (`docker inspect -f '{{.RestartCount}}' <conteneur>`) : lire
   ses logs. Un `Package '...' not found` veut dire que l'image a été construite sans ce paquet.
 
