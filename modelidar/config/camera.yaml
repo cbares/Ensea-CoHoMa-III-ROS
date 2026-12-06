@@ -5,6 +5,10 @@ camera:
   ros__parameters:
     camera: 0               # index (or name) of the camera
     role: video             # libcamera stream role: video (continuous), viewfinder, still, raw
+    # Converted by the ISP of the Pi (no CPU). libcamera RGB888 is B, G, R in memory: bgr8
+    # images, OpenCV's order, compressed to JPEG as is. The default (NV21) cannot be compressed
+    # ("Unrecognized image encoding [nv21]").
+    format: RGB888
     width: 640              # Pi 4 busy with SLAM and Nav2: small images
     height: 480
     frame_id: camera_optical_frame
