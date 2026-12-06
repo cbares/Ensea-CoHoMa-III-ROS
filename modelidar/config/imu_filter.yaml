@@ -4,10 +4,11 @@
 # launch/modelidar.launch.py imu:=true.
 imu_filter:
   ros__parameters:
-    # The MPU9250 driver publishes /imu/mag in the axes of the AK8963 magnetometer, which are
-    # not those of the accelerometer and gyroscope (x and y swapped, z reversed), without
-    # hard/soft iron calibration: wrong heading. Without it, roll and pitch come from the
-    # accelerometer, and yaw is the integrated gyroscope (it drifts slowly).
+    # Magnetometer: /imu/mag is in the axes of the accelerometer (Seeed Grove IMU 10DOF,
+    # MPU9250), but not calibrated for the hard/soft iron of the robot (motors, battery, metal):
+    # wrong heading. Set mag_bias_x/y/z (tesla) from a calibration before use_mag: true.
+    # Without it, roll and pitch come from the accelerometer, and yaw is the integrated
+    # gyroscope (it drifts slowly).
     use_mag: false
     world_frame: enu
     # The orientation goes in /imu/data only: no TF (the robot's TF is published by

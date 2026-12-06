@@ -6,9 +6,8 @@
   de la régulation de vitesse (`config/modelidar_controllers.yaml`, `urdf/ros2_control.xacro`).
 - Odométrie : elle repart de zéro à chaque reconfiguration du matériel (`board_supervisor` après
   un débranchement). La conserver entre deux configurations.
-- Magnétomètre : le driver publie `/imu/mag` dans les axes de l'AK8963 (x et y échangés, z
-  inversé par rapport à l'accéléromètre) et sans calibration. Corriger le driver, calibrer
-  (hard/soft iron), puis `use_mag: true` dans `config/imu_filter.yaml` pour un cap absolu.
+- Magnétomètre : calibrer (hard/soft iron, robot assemblé), mettre `mag_bias_x/y/z` et
+  `use_mag: true` dans `config/imu_filter.yaml` pour un cap absolu.
 - Recopier les offsets de calibration de l'IMU dans `config/mpu9250.yaml` et passer
   `calibrate: False`, pour ne plus dépendre d'un robot immobile au démarrage.
 - `modelibot_container` et `lslidar_container` ne redémarrent pas avec le Pi (pas de `restart`).
