@@ -64,6 +64,30 @@ RUN apt-get update && apt-get install -y ros-${ROS_DISTRO}-camera-ros \
 # node may fail with "undefined symbol".
 RUN apt-get update && apt-get full-upgrade -y
 
+# libcamera of the ROS packages, rebuilt (same version) on the Pi: the package strips its IPA
+# modules after signing them, so libcamera finds the signatures invalid and runs the Raspberry
+# Pi IPA in a separate process, where it crashes ("FATAL Serializer ... A list of V4L2
+# controls requires a ControlInfoMap"). Built and signed here, the IPA runs in the camera
+# process. Only the Raspberry Pi 4 pipeline (rpi/vc4); held so that apt keeps this build.
+# Not needed on the PC (no MIPI camera): LIBCAMERA_REBUILD=auto builds it on arm64 only.
+ARG LIBCAMERA_REBUILD=auto
+RUN if [ "$LIBCAMERA_REBUILD" = 1 ] || { [ "$LIBCAMERA_REBUILD" = auto ] && [ "$(dpkg --print-architecture)" = arm64 ]; }; then \
+      set -e; \
+      v=$(dpkg-query -W -f '${Version}' ros-${ROS_DISTRO}-libcamera | cut -d- -f1); \
+      apt-get update && apt-get install -y --no-install-recommends git meson ninja-build \
+        pkg-config python3-yaml python3-ply python3-jinja2 libyaml-dev libgnutls28-dev \
+        openssl libudev-dev; \
+      git clone --depth 1 -b v$v https://git.libcamera.org/libcamera/libcamera.git /tmp/libcamera; \
+      cd /tmp/libcamera; \
+      meson setup build --prefix=/opt/ros/${ROS_DISTRO} --libdir=lib --buildtype=release \
+        -Dpipelines=rpi/vc4 -Dipas=rpi/vc4 -Dv4l2=false -Dgstreamer=disabled -Dtest=false \
+        -Dlc-compliance=disabled -Dcam=disabled -Dqcam=disabled -Ddocumentation=disabled \
+        -Dpycamera=disabled -Dtracing=disabled; \
+      ninja -C build install; \
+      cd / && rm -rf /tmp/libcamera; \
+      apt-mark hold ros-${ROS_DISTRO}-libcamera; \
+    fi
+
 ENV RCUTILS_COLORIZED_OUTPUT=1
 USER ${USERNAME}
 RUN mkdir -p /home/${USERNAME}/ws/src
