@@ -9,11 +9,9 @@ Waypoints through topics, for rosbridge clients (web interface): simpler than an
                        {"state": "idle|running|succeeded|failed|canceled",
                         "current": index of the waypoint in progress, "total": count,
                         "missed": indexes of the skipped waypoints}
-    /robot_pose        geometry_msgs/PoseStamped  position of the robot in the map (TF
-                                          map -> base_footprint, 5 Hz): a web page cannot
-                                          follow /tf, too busy
 
-It calls the FollowWaypoints action of Nav2 (waypoint_follower). Example with roslibjs:
+It calls the FollowWaypoints action of Nav2 (waypoint_follower). The position of the robot
+for the web page is on /robot_pose (robot_pose_publisher). Example with roslibjs:
 
     new ROSLIB.Topic({ros, name: '/waypoints/goal', messageType: 'nav_msgs/Path'})
       .publish({header: {frame_id: 'map'}, poses: [
@@ -24,7 +22,6 @@ It calls the FollowWaypoints action of Nav2 (waypoint_follower). Example with ro
 import json
 
 from action_msgs.msg import GoalStatus
-from geometry_msgs.msg import PoseStamped
 from nav2_msgs.action import FollowWaypoints
 from nav_msgs.msg import Path
 import rclpy
@@ -32,9 +29,7 @@ from rclpy.action import ActionClient
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
-from rclpy.time import Time
 from std_msgs.msg import Empty, String
-from tf2_ros import Buffer, TransformException, TransformListener
 
 RESULT_STATES = {
     GoalStatus.STATUS_SUCCEEDED: 'succeeded',
@@ -57,26 +52,6 @@ class WaypointBridge(Node):
         self.goal_handle = None
         self.status = {'state': 'idle', 'current': 0, 'total': 0, 'missed': []}
         self.publish_status()
-
-        self.base_frame = self.declare_parameter('base_frame', 'base_footprint').value
-        self.tf_buffer = Buffer()
-        self.tf_listener = TransformListener(self.tf_buffer, self)
-        self.pose_pub = self.create_publisher(PoseStamped, '/robot_pose', 1)
-        rate = self.declare_parameter('pose_rate', 5.0).value
-        self.create_timer(1.0 / rate, self.publish_pose)
-
-    def publish_pose(self):
-        try:
-            t = self.tf_buffer.lookup_transform(self.frame_id, self.base_frame, Time())
-        except TransformException:
-            return  # no map yet
-        msg = PoseStamped()
-        msg.header = t.header
-        msg.pose.position.x = t.transform.translation.x
-        msg.pose.position.y = t.transform.translation.y
-        msg.pose.position.z = t.transform.translation.z
-        msg.pose.orientation = t.transform.rotation
-        self.pose_pub.publish(msg)
 
     def publish_status(self, **changes):
         self.status.update(changes)

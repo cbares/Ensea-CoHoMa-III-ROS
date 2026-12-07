@@ -100,7 +100,19 @@ def generate_launch_description():
             name='lifecycle_manager_navigation',
             output='screen',
             arguments=log_args,
-            parameters=[{'autostart': True, 'node_names': ['slam_toolbox'] + nav2_nodes}],
+            # bond_timeout 0: no heartbeat watch of the nodes (see bond_heartbeat_period below)
+            parameters=[{
+                'autostart': True,
+                'node_names': ['slam_toolbox'] + nav2_nodes,
+                'bond_timeout': 0.0,
+            }],
+        ),
+        # /robot_pose (TF map -> base_footprint, 5 Hz) for explore and the web page
+        Node(
+            package=package_name,
+            executable='robot_pose_publisher',
+            output='screen',
+            arguments=log_args,
         ),
         # Waypoints from rosbridge clients (topics instead of the FollowWaypoints action)
         Node(
@@ -123,4 +135,9 @@ def generate_launch_description():
         SetEnvironmentVariable('RCUTILS_LOGGING_BUFFERED_STREAM', '1'),
         # twist_mux expects TwistStamped (config/twist-mux.yaml, use_stamped)
         SetParameter('enable_stamped_cmd_vel', True),
+        # No bonds between the lifecycle manager and the nodes: every node publishes a
+        # heartbeat at 10 Hz on the shared /bond topic and every node receives all of them,
+        # a heavy load on the Pi (lifecycle_manager alone at 25 % CPU). Cost: a crashed Nav2
+        # node is no longer detected by the lifecycle manager.
+        SetParameter('bond_heartbeat_period', 0.0),
     ] + nodes)

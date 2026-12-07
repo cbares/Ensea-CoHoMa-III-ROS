@@ -52,6 +52,14 @@ ament_target_dependencies(
   ${THIS_PACKAGE_INCLUDE_DEPENDS}
 )
 
+# /robot_pose from TF (launch/navigation.launch.py): ros2 run modelidar robot_pose_publisher
+find_package(geometry_msgs REQUIRED)
+find_package(tf2_ros REQUIRED)
+add_executable(robot_pose_publisher src/robot_pose_publisher.cpp)
+target_compile_features(robot_pose_publisher PRIVATE cxx_std_17)
+ament_target_dependencies(robot_pose_publisher rclcpp geometry_msgs tf2_ros)
+install(TARGETS robot_pose_publisher DESTINATION lib/${PROJECT_NAME})
+
 # Export hardware plugins
 pluginlib_export_plugin_description_file(hardware_interface modelidar.xml)
 

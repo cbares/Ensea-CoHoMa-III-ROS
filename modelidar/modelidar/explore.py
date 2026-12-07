@@ -24,15 +24,12 @@ from nav_msgs.msg import OccupancyGrid
 import numpy as np
 import rclpy
 from rclpy.action import ActionClient
-from rclpy.duration import Duration
 from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
-from rclpy.time import Time
 from scipy import ndimage
 from slam_toolbox.srv import SaveMap, SerializePoseGraph
 from std_msgs.msg import Bool, String
-from tf2_ros import Buffer, TransformException, TransformListener
 
 FREE_MAX = 25  # occupancy (0-100) below which a cell is free; -1: unknown
 
@@ -74,13 +71,17 @@ class Explorer(Node):
         self.return_home = self.declare_parameter('return_home', True).value
         self.save_map = self.declare_parameter('save_map', '').value
         self.map_frame = self.declare_parameter('map_frame', 'map').value
-        self.robot_frame = self.declare_parameter('robot_frame', 'base_footprint').value
+        # /robot_pose older than this (s): position unknown
+        self.pose_max_age = self.declare_parameter('pose_max_age', 2.0).value
         # Rounds without frontier before declaring the map complete (the map is updated
         # every 2 s: a frontier may come back)
         self.done_rounds = self.declare_parameter('done_rounds', 3).value
 
-        self.tf_buffer = Buffer()
-        self.tf_listener = TransformListener(self.tf_buffer, self)
+        # Position from robot_pose_publisher (TF map -> base_footprint): a Python TF
+        # listener would decode every /tf message, a quarter of a core of the Pi.
+        self.pose = None
+        self.pose_at = None
+        self.create_subscription(PoseStamped, '/robot_pose', self.on_pose, 1)
         map_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                              reliability=ReliabilityPolicy.RELIABLE)
         self.create_subscription(OccupancyGrid, '/map', self.on_map, map_qos)
@@ -123,15 +124,16 @@ class Explorer(Node):
         elif self.state == 'paused':
             self.set_state('exploring')
 
+    def on_pose(self, msg):
+        self.pose = msg.pose
+        self.pose_at = self.now()
+
     def robot_pose(self):
-        try:
-            t = self.tf_buffer.lookup_transform(
-                self.map_frame, self.robot_frame, Time(), timeout=Duration(seconds=0.2))
-        except TransformException:
+        if self.pose is None or self.now() - self.pose_at > self.pose_max_age:
             return None
-        q = t.transform.rotation
+        q = self.pose.orientation
         yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
-        return t.transform.translation.x, t.transform.translation.y, yaw
+        return self.pose.position.x, self.pose.position.y, yaw
 
     # --- main loop ---------------------------------------------------------------------
 
@@ -140,7 +142,7 @@ class Explorer(Node):
             return
         pose = self.robot_pose()
         if self.map is None or pose is None:
-            self.set_state('waiting')  # for /map and the TF map -> base_footprint
+            self.set_state('waiting')  # for /map and /robot_pose
             return
         if not self.nav.server_is_ready():
             self.set_state('waiting')  # for Nav2

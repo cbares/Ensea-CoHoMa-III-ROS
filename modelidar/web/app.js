@@ -3,7 +3,7 @@
 // Addresses: the host serving the page, or ?ws=ws://<ip>:9090&video=http://<ip>:8080/...
 // Topics:
 //   /map                 nav_msgs/OccupancyGrid      slam_toolbox
-//   /robot_pose          geometry_msgs/PoseStamped   waypoint_bridge (TF map -> base_footprint)
+//   /robot_pose          geometry_msgs/PoseStamped   robot_pose_publisher (TF map -> base_footprint)
 //   /odometry/filtered   nav_msgs/Odometry           EKF: speeds
 //   /plan                nav_msgs/Path               Nav2: planned path
 //   /waypoints/goal, /waypoints/cancel, /waypoints/status    waypoint_bridge

@@ -132,7 +132,7 @@ new ROSLIB.Topic({ros, name: '/waypoints/status', messageType: 'std_msgs/String'
 ```
 
 La carte (`/map`, `nav_msgs/OccupancyGrid`) et la position du robot sur la carte (`/robot_pose`,
-`geometry_msgs/PoseStamped`, 5 Hz, publiée par `waypoint_bridge`) sont lisibles de la même façon
+`geometry_msgs/PoseStamped`, 5 Hz, publiée par `robot_pose_publisher`) sont lisibles de la même façon
 pour l'affichage ([web/app.js](../modelidar/web/app.js) en est un exemple).
 
 Un waypoint inaccessible est sauté (`missed`) ; les suivants sont faits.
