@@ -106,6 +106,8 @@ button {
 button:hover:not(:disabled) { background: #474e5a; }
 button:disabled { opacity: 0.4; cursor: default; }
 button.primary { background: #2160a8; border-color: #2d74c4; }
+button.danger { border-color: #a33a3a; }
+button.danger:hover:not(:disabled) { background: #7a2a2a; }
 button.active { background: #2160a8; }
 
 button.estop {

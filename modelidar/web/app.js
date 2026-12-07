@@ -9,6 +9,8 @@
 //   /waypoints/goal, /waypoints/cancel, /waypoints/status    waypoint_bridge
 //   /explore/status, /explore/resume                          explore
 //   /e_stop              std_msgs/Bool               twist_mux lock
+// Service:
+//   /slam_toolbox/reset  slam_toolbox/srv/Reset      new empty map
 'use strict';
 
 const params = new URLSearchParams(location.search);
@@ -135,6 +137,8 @@ eStopTopic.subscribe((msg) => { state.eStop = msg.data; updateButtons(); });
 const goalTopic = topic('/waypoints/goal', 'nav_msgs/msg/Path');
 const cancelTopic = topic('/waypoints/cancel', 'std_msgs/msg/Empty');
 const resumeTopic = topic('/explore/resume', 'std_msgs/msg/Bool');
+const resetService = new ROSLIB.Service({
+  ros, name: '/slam_toolbox/reset', serviceType: 'slam_toolbox/srv/Reset'});
 
 // ---------------------------------------------------------------- actions
 
@@ -168,6 +172,25 @@ $('wp-send').onclick = () => {
 
 $('wp-cancel').onclick = () => cancelTopic.publish({});
 
+// New empty map: slam_toolbox forgets its pose graph and starts again from the next scan.
+// The waypoints and the mission refer to the old map: cleared, mission stopped.
+$('map-reset').onclick = () => {
+  if (!confirm('Effacer la carte ? slam_toolbox repart d\'une carte vierge.')) { return; }
+  cancelTopic.publish({});
+  $('map-reset').disabled = true;
+  resetService.callService({pause_new_measurements: false}, () => {
+    state.map = null;
+    state.plan = [];
+    state.waypoints = [];
+    view.fitted = false;  // fit the new map when it comes
+    $('map-empty').hidden = false;
+    edited();
+  }, (error) => {
+    alert(`Échec de l'effacement de la carte : ${error}`);
+    updateButtons();
+  });
+};
+
 $('wp-undo').onclick = () => { state.waypoints.pop(); edited(); };
 $('wp-clear').onclick = () => { state.waypoints = []; edited(); };
 
@@ -186,6 +209,7 @@ function updateButtons() {
   $('wp-cancel').disabled = !connected || !running;
   $('explore-pause').disabled = !connected;
   $('explore-resume').disabled = !connected;
+  $('map-reset').disabled = !connected;
 }
 
 const MISSION_STATES = {

@@ -99,6 +99,10 @@ En `slam_mode:=localization`, le robot doit d'abord être placé sur la carte s'
 - carte, position du robot, chemin prévu par Nav2 ; molette : zoom, glisser : déplacer ;
 - **clic sur la carte** : ajoute un waypoint ; **Envoyer** : le robot les visite dans l'ordre (chaque
   point orienté vers le suivant) ; l'état de la mission s'affiche dans la liste ;
+- **Effacer la carte** (après confirmation) : arrête la mission et appelle `/slam_toolbox/reset`.
+  slam_toolbox repart d'une carte vierge construite à partir des scans suivants ; le robot garde
+  sa position dans le repère `map`. Utile quand la carte s'est décalée. À éviter en
+  `slam_mode:=localization` : la carte chargée serait perdue jusqu'au redémarrage de la navigation ;
 - vitesse, état de l'exploration (pause, reprise) ;
 - flux de la caméra ;
 - **ARRÊT** : verrouille `twist_mux` (`/e_stop`), plus aucune commande ne passe, manette comprise ;
