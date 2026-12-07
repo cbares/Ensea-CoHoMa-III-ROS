@@ -76,35 +76,30 @@ install(
   DIRECTORY config udev
   DESTINATION share/modelidar
 )
+# Python nodes, installed without their .py extension. With colcon --symlink-install (the
+# Docker image), a symlink to the source: install(PROGRAMS ... RENAME) would copy them, and a
+# change would need a rebuild of the image instead of a restart of the container (the
+# containers mount the source at the same path).
+function(install_python_node source name)
+  if(AMENT_CMAKE_SYMLINK_INSTALL)
+    install(CODE "
+      set(dir \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/lib/${PROJECT_NAME}\")
+      file(MAKE_DIRECTORY \"\${dir}\")
+      file(CREATE_LINK \"${CMAKE_CURRENT_SOURCE_DIR}/${source}\" \"\${dir}/${name}\" SYMBOLIC)
+    ")
+  else()
+    install(PROGRAMS ${source} DESTINATION lib/${PROJECT_NAME} RENAME ${name})
+  endif()
+endfunction()
 # Fake robot motion for RViz (launch/demo_launch.py): ros2 run modelidar state_publisher
-install(
-  PROGRAMS modelidar/mock_state_publisher.py
-  DESTINATION lib/${PROJECT_NAME}
-  RENAME state_publisher
-)
+install_python_node(modelidar/mock_state_publisher.py state_publisher)
 # Activates the board and the controllers once the board is there (launch/modelidar.launch.py)
-install(
-  PROGRAMS modelidar/board_supervisor.py
-  DESTINATION lib/${PROJECT_NAME}
-  RENAME board_supervisor
-)
+install_python_node(modelidar/board_supervisor.py board_supervisor)
 # Hard iron calibration of the magnetometer: ros2 run modelidar calibrate_magnetometer
-install(
-  PROGRAMS modelidar/calibrate_magnetometer.py
-  DESTINATION lib/${PROJECT_NAME}
-  RENAME calibrate_magnetometer
-)
+install_python_node(modelidar/calibrate_magnetometer.py calibrate_magnetometer)
 # Navigation (launch/navigation.launch.py): frontier exploration, waypoints for rosbridge
-install(
-  PROGRAMS modelidar/explore.py
-  DESTINATION lib/${PROJECT_NAME}
-  RENAME explore
-)
-install(
-  PROGRAMS modelidar/waypoint_bridge.py
-  DESTINATION lib/${PROJECT_NAME}
-  RENAME waypoint_bridge
-)
+install_python_node(modelidar/explore.py explore)
+install_python_node(modelidar/waypoint_bridge.py waypoint_bridge)
 
 
 install(TARGETS modelidar
