@@ -50,12 +50,16 @@ def find_frontiers(grid, min_size):
     near_unknown[:, :-1] |= unknown[:, 1:]
     frontier = free & near_unknown
     labels, count = ndimage.label(frontier, structure=np.ones((3, 3), dtype=bool))
-    clusters = []
-    for label in range(1, count + 1):
-        cells = np.argwhere(labels == label)
-        if len(cells) >= min_size:
-            clusters.append((cells, len(cells)))
-    return clusters
+    if count == 0:
+        return []
+    # Cells grouped by label in one pass: a real map has hundreds of small frontier
+    # fragments (lidar noise), and one scan of the whole grid per label was too slow.
+    cells = np.argwhere(labels > 0)
+    cell_labels = labels[cells[:, 0], cells[:, 1]]
+    order = np.argsort(cell_labels, kind='stable')
+    sizes = np.bincount(cell_labels, minlength=count + 1)[1:]
+    groups = np.split(cells[order], np.cumsum(sizes)[:-1])
+    return [(group, len(group)) for group in groups if len(group) >= min_size]
 
 
 class Explorer(Node):
