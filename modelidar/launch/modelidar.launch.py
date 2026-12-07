@@ -141,6 +141,9 @@ def generate_launch_description():
         package=package_name,
         executable='board_supervisor',
         output='both',
+        # Without it, nothing brings the board back after an error: restart it if it dies.
+        respawn=True,
+        respawn_delay=2.0,
         parameters=[{
             'hardware': hardware_name,
             # Wait for the serial device, except with the mock hardware.

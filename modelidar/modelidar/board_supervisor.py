@@ -48,7 +48,12 @@ class BoardSupervisor(Node):
     def status(self, message, error=False):
         """Log `message` only when it differs from the previous status."""
         if message != self.last_status:
-            (self.get_logger().error if error else self.get_logger().info)(message)
+            # Two call sites: rclpy refuses to log from one line with two severities
+            # ("Logger severity cannot be changed between calls"), which killed this node.
+            if error:
+                self.get_logger().error(message)
+            else:
+                self.get_logger().info(message)
             self.last_status = message
 
     def call(self, client, request):
