@@ -168,6 +168,6 @@ cases fixes (0,25°, `Lslidar_ROS2_driver/lslidar_driver/params/lsx10.yaml`).
 
 ## Simulation sur le PC
 
-La navigation se teste sans robot, avec le matériel simulé (`use_mock_hardware:=true`) et un
-`/scan` simulé ou enregistré (`ros2 bag play`) : voir [developpement.md](developpement.md#station-pc)
-(PC seul, sans `_ROBOT_IP`).
+La navigation se teste sans robot, avec le matériel simulé (`use_mock_hardware:=true`) et le
+lidar simulé (`ros2 run modelidar fake_lidar`) : voir
+[developpement.md](developpement.md#navigation-nav2-slam) (PC seul, sans `_ROBOT_IP`).

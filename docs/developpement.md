@@ -206,14 +206,35 @@ si `width`/`height` changent dans [config/camera.yaml](../modelidar/config/camer
 
 ## Navigation (Nav2, SLAM)
 
-Voir [navigation.md](navigation.md). Test sans robot, dans la station :
+Voir [navigation.md](navigation.md). Test sans robot, tout en une commande (PC seul, sans
+`_ROBOT_IP`) : base simulée, lidar simulé, navigation avec exploration, rosbridge et page web.
+
+```sh
+docker compose -f docker/compose.pc.yaml --profile sim up -d
+```
+
+Page web : `http://localhost:8001` (`_SIM_WEB_PORT`). RViz depuis `station` (commande
+ci-dessous). Arguments de la navigation : `_SIM_NAV_ARGS` dans `docker/.env` (par défaut
+`explore:=true`). Nouvelle carte : `docker compose -f docker/compose.pc.yaml restart sim_nav`.
+Arrêt : `docker compose -f docker/compose.pc.yaml stop sim_base sim_lidar sim_nav sim_rosbridge sim_web`.
+
+À la main, dans la station :
 
 ```sh
 ros2 launch modelidar modelidar.launch.py use_mock_hardware:=true gui:=false
-ros2 bag play <enregistrement contenant /scan>     # ou un lidar simulé
+ros2 run modelidar fake_lidar                      # /scan simulé
 ros2 launch modelidar navigation.launch.py         # explore:=true pour l'exploration
 rviz2 -d $(ros2 pkg prefix modelidar)/share/modelidar/urdf/navigation.rviz
 ```
+
+`fake_lidar` ([fake_lidar.py](../modelidar/modelidar/fake_lidar.py)) calcule le scan d'un
+appartement fictif de 8 × 6 m (trois pièces avec portes, un meuble) depuis la position du robot
+simulé : la carte se construit quand le robot bouge. Le robot part de (0, 0). Un enregistrement
+(`ros2 bag play`) ne convient pas : le scan rejoué ne suit pas les déplacements du robot simulé.
+Sans `/scan`, slam_toolbox ne publie pas de carte.
+
+Page web en simulation : `ros2 launch rosbridge_server rosbridge_websocket_launch.xml` et
+`python3 -m http.server 8000 --directory ~/ws/src/modelidar/web`, puis `http://localhost:8000`.
 
 ## Foxglove
 

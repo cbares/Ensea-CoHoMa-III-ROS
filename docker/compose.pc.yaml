@@ -64,3 +64,93 @@ services:
     user: $_ROS_USER
     tty: true
     command: sleep infinity  # not the robot's launch: open shells with docker exec
+
+  # --- Simulation (profile sim): the robot without hardware, on this PC alone ---------------
+  #   docker compose -f docker/compose.pc.yaml --profile sim up -d
+  #   web page: http://localhost:8001 (_SIM_WEB_PORT); RViz from station:
+  #   rviz2 -d $(ros2 pkg prefix modelidar)/share/modelidar/urdf/navigation.rviz
+  # Without _ROBOT_IP only: with it, the simulated nodes would mix with those of the robot.
+  # Stop: docker compose -f docker/compose.pc.yaml --profile sim down (station too) or
+  #       docker compose -f docker/compose.pc.yaml stop sim_base sim_lidar sim_nav sim_rosbridge sim_web
+  # New map: restart sim_nav (or the "Effacer la carte" button of the web page).
+
+  # Base with mock hardware: the velocity commands are copied into the wheel states.
+  sim_base:
+    image: ros_modelibot
+    pull_policy: never  # built by station
+    profiles: [sim]
+    depends_on:
+      - zenoh_router
+    environment: *ros-env
+    volumes:
+      - ../modelidar:/home/$_ROS_USER/ws/src/modelidar:ro
+    network_mode: "host"
+    ipc: "host"
+    user: $_ROS_USER
+    command: ros2 launch modelidar modelidar.launch.py use_mock_hardware:=true gui:=false
+
+  # Simulated lidar (/scan): imaginary flat of 8 x 6 m, see modelidar/fake_lidar.py. Run from
+  # the source: no rebuild of the image needed.
+  sim_lidar:
+    image: ros_modelibot
+    pull_policy: never
+    profiles: [sim]
+    depends_on:
+      - sim_base
+    environment: *ros-env
+    volumes:
+      - ../modelidar:/home/$_ROS_USER/ws/src/modelidar:ro
+    network_mode: "host"
+    ipc: "host"
+    user: $_ROS_USER
+    command: python3 /home/${_ROS_USER}/ws/src/modelidar/modelidar/fake_lidar.py
+
+  # slam_toolbox + Nav2. _SIM_NAV_ARGS: launch arguments, exploration by default.
+  sim_nav:
+    image: ros_modelibot
+    pull_policy: never
+    profiles: [sim]
+    depends_on:
+      - sim_lidar
+    environment: *ros-env
+    volumes:
+      - ../modelidar:/home/$_ROS_USER/ws/src/modelidar:ro
+    network_mode: "host"
+    ipc: "host"
+    user: $_ROS_USER
+    command: ros2 launch modelidar navigation.launch.py ${_SIM_NAV_ARGS-explore:=true}
+
+  # Websocket for the web page (port 9090).
+  sim_rosbridge:
+    image: ros_modelibot
+    pull_policy: never
+    profiles: [sim]
+    depends_on:
+      - zenoh_router
+    environment: *ros-env
+    network_mode: "host"
+    user: $_ROS_USER
+    command: ros2 launch rosbridge_server rosbridge_websocket_launch.xml
+
+  # Web page (modelidar/web), as web_container of the robot (no-cache: a change is seen at
+  # the next load). Port _SIM_WEB_PORT, 8001 by default (8000 is often taken on a PC).
+  sim_web:
+    image: ros_modelibot
+    pull_policy: never
+    profiles: [sim]
+    volumes:
+      - ../modelidar/web:/home/$_ROS_USER/web:ro
+    network_mode: "host"
+    user: $_ROS_USER
+    entrypoint: []
+    command:
+      - python3
+      - -c
+      - |
+        import functools, http.server
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def end_headers(self):
+                self.send_header('Cache-Control', 'no-cache')
+                super().end_headers()
+        handler = functools.partial(Handler, directory='/home/${_ROS_USER}/web')
+        http.server.ThreadingHTTPServer(('', ${_SIM_WEB_PORT:-8001}), handler).serve_forever()
