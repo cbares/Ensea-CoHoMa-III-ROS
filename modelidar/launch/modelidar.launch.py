@@ -153,6 +153,13 @@ def generate_launch_description():
         }],
         arguments=['--ros-args', '--log-level', log_level]
     )
+    # /diagnostics (lidar, motors, IMU, camera) and /robot_mode, for status displays
+    robot_status_node = Node(
+        package=package_name,
+        executable='robot_status',
+        output='both',
+        arguments=['--ros-args', '--log-level', log_level]
+    )
     # Robot State Publisher from URDF
     robot_state_pub_node = Node(
         package='robot_state_publisher',
@@ -236,6 +243,7 @@ def generate_launch_description():
         controllers_spawner,
         board_supervisor,
         twist_mux_node,
+        robot_status_node,
         imu_node,
         imu_filter_node,
         ekf_node,

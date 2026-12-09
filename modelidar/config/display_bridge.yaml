@@ -1,0 +1,33 @@
+# robot_display_bridge (https://github.com/cbares/robot-display) on modelibot: robot state
+# on the ESP32-C6-LCD-1.47 display.
+#   ros2 launch robot_display_bridge display_bridge.launch.py \
+#     params:=$(ros2 pkg prefix modelidar)/share/modelidar/config/display_bridge.yaml
+# (node robot_display_bridge, executable display_bridge)
+# Zenoh: RMW_IMPLEMENTATION=rmw_zenoh_cpp, ROS_DOMAIN_ID as the robot, router tcp/localhost:7447.
+robot_display_bridge:
+  ros__parameters:
+    #port: /dev/robot_display        # udev link of robot-display (udev/99-robot-display.rules)
+    port: /dev/ttyACM0        # udev link of robot-display (udev/99-robot-display.rules)
+    rate_hz: 5.0
+
+    # Not measured on modelibot (no voltage sensor): shown as lost on the display.
+    battery_topic: /battery_state   # sensor_msgs/BatteryState
+    # robot_status (modelidar.launch.py): E-STOP, NO BOARD, EXPLORE, RETURN, WAYPOINTS,
+    # TELEOP, AUTO, IDLE; and one diagnostic per subsystem: lidar, motors, imu, camera
+    mode_topic: /robot_mode         # std_msgs/String
+    diagnostics_topic: /diagnostics # diagnostic_msgs/DiagnosticArray
+
+    # EKF (wheels + IMU), 30 Hz. Wheels only: /modelidar_base_controller/odom
+    odom_topic: /odometry/filtered  # nav_msgs/Odometry
+
+    source_timeout_s: 1.0           # battery / odometry lost after this
+    mode_timeout_s: 0.0             # 0: the mode never expires (published on change)
+    diag_timeout_s: 3.0             # a subsystem without diagnostic goes STALE
+    labels_period_s: 2.0
+
+    # Up to 8 subsystems, labels of 6 ASCII characters at most. A status of /diagnostics
+    # belongs to subsystem i if its `name` contains subsystem_patterns[i] (case ignored).
+    subsystem_labels:   [LIDAR, MOTEUR, IMU, CAMERA]
+    # Statuses of robot_status, named lidar, motors, imu, camera (a name containing
+    # "modelidar" would also match "lidar")
+    subsystem_patterns: [lidar, motor, imu, camera]

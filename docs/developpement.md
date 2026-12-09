@@ -236,6 +236,25 @@ Sans `/scan`, slam_toolbox ne publie pas de carte.
 Page web en simulation : `ros2 launch rosbridge_server rosbridge_websocket_launch.xml` et
 `python3 -m http.server 8000 --directory ~/ws/src/modelidar/web`, puis `http://localhost:8000`.
 
+## Afficheur d'état (robot-display)
+
+[robot-display](https://github.com/cbares/robot-display) affiche l'état du robot sur un écran
+ESP32-C6. Côté modelibot, `robot_status` (lancé par `modelidar.launch.py`) publie :
+
+- `/robot_mode` (`std_msgs/String`) : `E-STOP`, `NO BOARD` (pas de `/joint_states`),
+  `EXPLORE`, `RETURN`, `WAYPOINTS`, `TELEOP` (manette ou clavier), `AUTO` (Nav2), `IDLE` ;
+- `/diagnostics`, 1 Hz : `lidar` (`/scan`), `motors` (`/joint_states`), `imu`
+  (`/imu/data_raw`), `camera` (`/camera/camera_info`). OK au-dessus d'une fréquence minimale,
+  WARN en dessous, ERROR sans message depuis 2 s.
+
+La batterie n'est pas mesurée (pas de capteur de tension) : pas de `/battery_state`. Paramètres
+du bridge : [display_bridge.yaml](../modelidar/config/display_bridge.yaml).
+
+```sh
+ros2 launch robot_display_bridge display_bridge.launch.py \
+  params:=$(ros2 pkg prefix modelidar)/share/modelidar/config/display_bridge.yaml
+```
+
 ## Foxglove
 
 ```sh

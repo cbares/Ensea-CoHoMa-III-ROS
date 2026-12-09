@@ -100,6 +100,8 @@ install_python_node(modelidar/calibrate_magnetometer.py calibrate_magnetometer)
 # Navigation (launch/navigation.launch.py): frontier exploration, waypoints for rosbridge
 install_python_node(modelidar/explore.py explore)
 install_python_node(modelidar/waypoint_bridge.py waypoint_bridge)
+# /diagnostics and /robot_mode for status displays (launch/modelidar.launch.py)
+install_python_node(modelidar/robot_status.py robot_status)
 # Simulated lidar for tests on the PC (docs/developpement.md): ros2 run modelidar fake_lidar
 install_python_node(modelidar/fake_lidar.py fake_lidar)
 
