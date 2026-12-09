@@ -9,6 +9,7 @@
 //   /waypoints/goal, /waypoints/cancel, /waypoints/status    waypoint_bridge
 //   /explore/status, /explore/resume                          explore
 //   /e_stop              std_msgs/Bool               twist_mux lock
+//   /robot_mode, /diagnostics                        robot_status: mode, subsystems
 // Service:
 //   /slam_toolbox/reset  slam_toolbox/srv/Reset      new empty map
 'use strict';
@@ -130,6 +131,60 @@ topic('/explore/status', 'std_msgs/msg/String').subscribe((msg) => {
     done: 'terminée', failed: 'échec',
   }[msg.data] || msg.data;
 });
+
+topic('/robot_mode', 'std_msgs/msg/String').subscribe((msg) => {
+  $('mode').textContent = msg.data;
+  $('mode').classList.toggle('alert', msg.data === 'E-STOP' || msg.data === 'NO BOARD');
+  lastMode = Date.now();
+});
+let lastMode = 0;
+
+// Subsystems of robot_status; a status not received for 3 s is shown as unknown (gray)
+const HEALTH = [['lidar', 'Lidar'], ['motors', 'Moteurs'], ['imu', 'IMU'], ['camera', 'Caméra']];
+const health = {};  // name -> {level, message, at}
+// Not throttled: robot_status is one of several publishers of /diagnostics (twist_mux, EKF,
+// Nav2, controller_manager: about 5 messages/s), a throttle would drop most of its messages.
+topic('/diagnostics', 'diagnostic_msgs/msg/DiagnosticArray', {queue_length: 10})
+  .subscribe((msg) => {
+    for (const st of msg.status) {
+      if (HEALTH.some(([name]) => name === st.name)) {
+        health[st.name] = {level: levelOf(st.level), message: st.message, at: Date.now()};
+      }
+    }
+    showHealth();
+  });
+
+// DiagnosticStatus.level is a `byte`: a number, or a one-character string, depending on the
+// rosbridge version
+function levelOf(level) {
+  return typeof level === 'number' ? level : String(level).charCodeAt(0) || 0;
+}
+
+function showHealth() {
+  const now = Date.now();
+  const list = $('health');
+  list.innerHTML = '';
+  for (const [name, label] of HEALTH) {
+    const h = health[name];
+    const fresh = h && now - h.at < 3000;
+    const cls = !fresh ? 'stale' : ['ok', 'warn', 'error'][h.level] || 'stale';
+    const li = document.createElement('li');
+    li.className = cls;
+    li.title = fresh ? h.message : 'pas de nouvelles de robot_status';
+    li.innerHTML = '<span class="dot"></span>';
+    li.append(label);
+    const detail = document.createElement('span');
+    detail.className = 'detail';
+    detail.textContent = !fresh ? '–' : h.level >= 2 ? 'absent' : h.message;
+    li.append(detail);
+    list.appendChild(li);
+  }
+  if (now - lastMode > 3000) {
+    $('mode').textContent = '–';
+    $('mode').classList.remove('alert');
+  }
+}
+setInterval(showHealth, 1000);
 
 const eStopTopic = topic('/e_stop', 'std_msgs/msg/Bool');
 eStopTopic.subscribe((msg) => { state.eStop = msg.data; updateButtons(); });

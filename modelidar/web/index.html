@@ -11,6 +11,7 @@
   <header>
     <h1>Modelibot</h1>
     <span id="connection" class="badge off">déconnecté</span>
+    <span id="mode" class="badge mode" title="Mode du robot (/robot_mode)">–</span>
     <button id="estop" class="estop" disabled>ARRÊT</button>
   </header>
 
@@ -42,6 +43,7 @@
           <dt>Vitesse</dt><dd id="speed">–</dd>
           <dt>Exploration</dt><dd id="explore-status">–</dd>
         </dl>
+        <ul id="health" class="health" title="État des sous-systèmes (/diagnostics, robot_status)"></ul>
         <div class="buttons">
           <button id="explore-pause" disabled>Pause exploration</button>
           <button id="explore-resume" disabled>Reprendre</button>

@@ -104,6 +104,8 @@ En `slam_mode:=localization`, le robot doit d'abord être placé sur la carte s'
   sa position dans le repère `map`. Utile quand la carte s'est décalée. À éviter en
   `slam_mode:=localization` : la carte chargée serait perdue jusqu'au redémarrage de la navigation ;
 - vitesse, état de l'exploration (pause, reprise) ;
+- mode du robot (`/robot_mode`, à côté de « connecté ») et état des sous-systèmes (lidar,
+  moteurs, IMU, caméra : vert, jaune si trop lent, rouge si absent), publiés par `robot_status` ;
 - flux de la caméra ;
 - **ARRÊT** : verrouille `twist_mux` (`/e_stop`), plus aucune commande ne passe, manette comprise ;
   **LIBÉRER** pour reprendre.
