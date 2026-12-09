@@ -203,6 +203,9 @@ services:
 
   # Web page of the robot (modelidar/web): map, waypoints, camera. http://<robot>:8000
   # Static files; the page talks to rosbridge (9090) and web_video_server (8080).
+  # Cache-Control no-cache: the browser checks each file at every load (answer 304 if
+  # unchanged), so that a git pull is seen without a forced reload. Plain http.server
+  # lets the browser keep an old app.js with a new index.html.
   web_container:
     image: ros_modelibot
     pull_policy: never  # built by modelibot_container
@@ -212,7 +215,17 @@ services:
     user: $_ROS_USER
     restart: unless-stopped
     entrypoint: []
-    command: python3 -m http.server 8000 --directory /home/${_ROS_USER}/web
+    command:
+      - python3
+      - -c
+      - |
+        import functools, http.server
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def end_headers(self):
+                self.send_header('Cache-Control', 'no-cache')
+                super().end_headers()
+        handler = functools.partial(Handler, directory='/home/${_ROS_USER}/web')
+        http.server.ThreadingHTTPServer(('', 8000), handler).serve_forever()
 
   # GPS (gpsd, RTK): only with --profile gps.
   gpsd_server_container:
