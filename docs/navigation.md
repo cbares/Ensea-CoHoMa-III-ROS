@@ -106,6 +106,11 @@ En `slam_mode:=localization`, le robot doit d'abord être placé sur la carte s'
 - vitesse, état de l'exploration (pause, reprise) ;
 - mode du robot (`/robot_mode`, à côté de « connecté ») et état des sous-systèmes (lidar,
   moteurs, IMU, caméra : vert, jaune si trop lent, rouge si absent), publiés par `robot_status` ;
+- pilotage : source des commandes retenue par `twist_mux` (manette, clavier, navigation, aucune)
+  ou « bloqué (e_stop) » ;
+- diagnostics : tous les autres états publiés sur `/diagnostics` (`controller_manager`, EKF,
+  Nav2, `twist_mux`…), gris après 5 s sans nouvelles ; un clic affiche leurs valeurs (fréquence
+  réelle de la boucle de commande, état de la carte, temps des échanges série…) ;
 - flux de la caméra ;
 - **ARRÊT** : verrouille `twist_mux` (`/e_stop`), plus aucune commande ne passe, manette comprise ;
   **LIBÉRER** pour reprendre.

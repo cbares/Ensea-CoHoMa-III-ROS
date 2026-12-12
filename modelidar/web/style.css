@@ -38,6 +38,18 @@ h2 { font-size: 1em; margin: 0 0 0.5em; color: #9aa4b2; text-transform: uppercas
 .health .error .dot { background: #e53935; }
 .health .detail { color: #7d8693; margin-left: 0.4em; }  /* not flex gap: old browsers */
 
+.diagnostics { display: block; margin: 0; }
+.diagnostics li { display: block; margin-bottom: 0.3em; }
+.diagnostics summary { cursor: pointer; list-style: none; outline: none; }
+.diagnostics summary::-webkit-details-marker { display: none; }
+.diagnostics summary .dot { display: inline-block; margin-right: 0.4em; }
+.diagnostics .node { color: #9aa4b2; margin-right: 0.4em; }
+.diagnostics .message { color: #7d8693; margin-left: 1.1em; font-size: 0.9em; }
+.diagnostics .stale summary { color: #7d8693; }
+.diagnostics dl { margin: 0.2em 0 0.4em 1.1em; font-size: 0.8em; gap: 0.1em 0.8em; }
+.diagnostics dd { word-break: break-word; }
+#driving.alert { color: #ffc107; font-weight: bold; }
+
 main {
   flex: 1;
   display: flex;

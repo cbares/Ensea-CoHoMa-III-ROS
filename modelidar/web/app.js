@@ -9,7 +9,9 @@
 //   /waypoints/goal, /waypoints/cancel, /waypoints/status    waypoint_bridge
 //   /explore/status, /explore/resume                          explore
 //   /e_stop              std_msgs/Bool               twist_mux lock
-//   /robot_mode, /diagnostics                        robot_status: mode, subsystems
+//   /robot_mode          std_msgs/String             robot_status: mode
+//   /diagnostics         diagnostic_msgs/DiagnosticArray   robot_status (subsystems), twist_mux
+//                        (driving source), controller_manager, EKF, Nav2...: all listed
 // Service:
 //   /slam_toolbox/reset  slam_toolbox/srv/Reset      new empty map
 'use strict';
@@ -146,13 +148,97 @@ const health = {};  // name -> {level, message, at}
 // Nav2, controller_manager: about 5 messages/s), a throttle would drop most of its messages.
 topic('/diagnostics', 'diagnostic_msgs/msg/DiagnosticArray', {queue_length: 10})
   .subscribe((msg) => {
+    const now = Date.now();
     for (const st of msg.status) {
+      const entry = {level: levelOf(st.level), message: st.message, values: st.values, at: now};
       if (HEALTH.some(([name]) => name === st.name)) {
-        health[st.name] = {level: levelOf(st.level), message: st.message, at: Date.now()};
+        health[st.name] = entry;
+      } else {
+        diagnostics[st.name] = entry;
       }
+      if (st.name.startsWith('twist_mux')) showDriving(entry);
     }
     showHealth();
   });
+
+// Every other /diagnostics status, refreshed once a second; gray when silent for 5 s
+const diagnostics = {};  // name -> {level, message, values, at}
+const diagOpen = new Set();  // statuses whose details are unfolded
+const LEVEL_CLASS = ['ok', 'warn', 'error', 'stale'];
+
+function showDiagnostics() {
+  const now = Date.now();
+  const list = $('diagnostics');
+  const names = Object.keys(diagnostics).sort();
+  $('diag-empty').hidden = names.length > 0;
+  list.innerHTML = '';
+  for (const name of names) {
+    const d = diagnostics[name];
+    const fresh = now - d.at < 5000;
+    const li = document.createElement('li');
+    li.className = fresh ? LEVEL_CLASS[d.level] || 'stale' : 'stale';
+    const details = document.createElement('details');
+    details.open = diagOpen.has(name);
+    details.ontoggle = () => {
+      if (details.open) diagOpen.add(name); else diagOpen.delete(name);
+    };
+    // "node: status" -> node in gray, status in normal text
+    const sep = name.indexOf(': ');
+    const summary = document.createElement('summary');
+    summary.innerHTML = '<span class="dot"></span>';
+    if (sep > 0) {
+      const node = document.createElement('span');
+      node.className = 'node';
+      node.textContent = name.slice(0, sep);
+      summary.append(node, name.slice(sep + 2));
+    } else {
+      summary.append(name);
+    }
+    const message = document.createElement('div');
+    message.className = 'message';
+    message.textContent = fresh ? d.message : `pas de nouvelles depuis ${Math.round((now - d.at) / 1000)} s`;
+    summary.append(message);
+    details.append(summary);
+    if (d.values.length) {
+      const dl = document.createElement('dl');
+      for (const kv of d.values) {
+        const dt = document.createElement('dt');
+        dt.textContent = kv.key;
+        const dd = document.createElement('dd');
+        dd.textContent = kv.value.trim();
+        dl.append(dt, dd);
+      }
+      details.append(dl);
+    }
+    li.append(details);
+    list.append(li);
+  }
+}
+setInterval(showDiagnostics, 1000);
+
+// Driving source from twist_mux: the highest-priority velocity topic that is "unmasked"
+// (received within its timeout and not overridden), unless a lock holds the robot
+const DRIVING_LABELS = {joystick: 'manette', keyboard: 'clavier', navigation: 'navigation'};
+let lastDriving = 0;
+
+function showDriving(st) {
+  let source = null;
+  let best = -1;
+  let locked = null;
+  for (const {key, value} of st.values) {
+    const priority = Number((value.match(/priority #(\d+)/) || [])[1]);
+    if (key.startsWith('lock ') && value.trim().startsWith('locked')) {
+      locked = key.slice(key.lastIndexOf('.') + 1);
+    } else if (key.startsWith('velocity ') && value.trim().startsWith('unmasked') && priority > best) {
+      best = priority;
+      source = key.slice(key.lastIndexOf('.') + 1);
+    }
+  }
+  $('driving').textContent = locked ? `bloqué (${locked})`
+    : source ? DRIVING_LABELS[source] || source : 'aucun';
+  $('driving').className = locked ? 'alert' : '';
+  lastDriving = Date.now();
+}
 
 // DiagnosticStatus.level is a `byte`: a number, or a one-character string, depending on the
 // rosbridge version
@@ -178,6 +264,10 @@ function showHealth() {
     detail.textContent = !fresh ? '–' : h.level >= 2 ? 'absent' : h.message;
     li.append(detail);
     list.appendChild(li);
+  }
+  if (now - lastDriving > 5000) {
+    $('driving').textContent = '–';
+    $('driving').className = '';
   }
   if (now - lastMode > 3000) {
     $('mode').textContent = '–';
