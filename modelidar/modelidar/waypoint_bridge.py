@@ -31,6 +31,8 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Empty, String
 
+CANCEL_SETTLE = 1.0  # s, between the end of a canceled path and the next one
+
 RESULT_STATES = {
     GoalStatus.STATUS_SUCCEEDED: 'succeeded',
     GoalStatus.STATUS_CANCELED: 'canceled',
@@ -50,6 +52,9 @@ class WaypointBridge(Node):
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.status_pub = self.create_publisher(String, '/waypoints/status', latched)
         self.goal_handle = None
+        self.sending = False  # goal sent, not yet accepted or refused
+        self.next_goal = None  # newer path, sent once the current goal has ended
+        self.cancel_requested = False  # /waypoints/cancel while a goal was being sent
         self.status = {'state': 'idle', 'current': 0, 'total': 0, 'missed': []}
         self.publish_status()
 
@@ -72,17 +77,35 @@ class WaypointBridge(Node):
             goal.poses.append(pose)
         self.get_logger().info(f'{len(goal.poses)} waypoints')
         self.publish_status(state='running', current=0, total=len(goal.poses), missed=[])
-        # The new goal preempts the previous one in waypoint_follower
+        # No preemption in waypoint_follower: a goal replacing a running one can leave it
+        # stuck (Jazzy), every later goal then aborted at once. Cancel the running goal and
+        # send the new one when its result has arrived.
+        self.next_goal = goal
+        if self.goal_handle is not None:
+            self.goal_handle.cancel_goal_async()
+        elif not self.sending:
+            self.send_next()
+
+    def send_next(self):
+        goal, self.next_goal = self.next_goal, None
+        if goal is None:
+            return
+        self.sending = True
+        self.cancel_requested = False
         self.client.send_goal_async(goal, feedback_callback=self.on_feedback) \
             .add_done_callback(self.on_accepted)
 
     def on_accepted(self, future):
+        self.sending = False
         handle = future.result()
         if not handle.accepted:
             self.get_logger().warn('Waypoints refused by Nav2')
             self.publish_status(state='failed')
+            self.send_next()
             return
         self.goal_handle = handle
+        if self.next_goal is not None or self.cancel_requested:  # replaced or canceled meanwhile
+            handle.cancel_goal_async()
         handle.get_result_async().add_done_callback(lambda f: self.on_result(handle, f))
 
     def on_feedback(self, feedback):
@@ -92,8 +115,24 @@ class WaypointBridge(Node):
 
     def on_result(self, handle, future):
         if handle is not self.goal_handle:
-            return  # replaced by a newer path
+            return
         self.goal_handle = None
+        if self.next_goal is not None:  # canceled for a newer path
+            # waypoint_follower returns at once from a cancel, the result of its navigation
+            # goal comes later and would be taken for the first waypoint of the next path
+            # ("Failed to process waypoint 0"): wait for it before sending
+            self.sending = True
+            timer = None
+
+            def later():
+                timer.cancel()
+                self.destroy_timer(timer)
+                self.sending = False
+                if self.next_goal is None:  # /waypoints/cancel meanwhile
+                    self.publish_status(state='canceled')
+                self.send_next()
+            timer = self.create_timer(CANCEL_SETTLE, later)
+            return
         answer = future.result()
         missed = [w.index for w in answer.result.missed_waypoints]
         state = RESULT_STATES.get(answer.status, 'failed')
@@ -103,6 +142,8 @@ class WaypointBridge(Node):
         self.publish_status(state=state, missed=missed)
 
     def on_cancel(self, _msg):
+        self.next_goal = None
+        self.cancel_requested = self.sending
         if self.goal_handle is not None:
             self.goal_handle.cancel_goal_async()
             self.get_logger().info('Waypoints canceled')
