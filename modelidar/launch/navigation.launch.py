@@ -50,6 +50,9 @@ def generate_launch_description():
             description='With explore:=true: file (without extension) where the map is saved '
             'at the end of the exploration.'),
         DeclareLaunchArgument(
+            'use_sim_time', default_value='false',
+            description='true with Gazebo (launch/gazebo.launch.py): time of /clock.'),
+        DeclareLaunchArgument(
             'log_level', default_value='info',
             choices=['debug', 'info', 'warn', 'error', 'fatal']),
     ]
@@ -133,6 +136,7 @@ def generate_launch_description():
 
     return LaunchDescription(declared_arguments + [
         SetEnvironmentVariable('RCUTILS_LOGGING_BUFFERED_STREAM', '1'),
+        SetParameter('use_sim_time', LaunchConfiguration('use_sim_time')),
         # twist_mux expects TwistStamped (config/twist-mux.yaml, use_stamped)
         SetParameter('enable_stamped_cmd_vel', True),
         # No bonds between the lifecycle manager and the nodes: every node publishes a

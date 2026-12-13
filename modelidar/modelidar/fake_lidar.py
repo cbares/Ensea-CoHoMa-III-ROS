@@ -28,8 +28,8 @@ from tf2_ros import Buffer, TransformException, TransformListener
 # Walls (x1, y1, x2, y2) in odom (m)
 WALLS = [
     (-1, -2, 7, -2), (7, -2, 7, 4), (7, 4, -1, 4), (-1, 4, -1, -2),   # outside
-    (3, -2, 3, 0.5), (3, 1.5, 3, 4),                                   # wall with a door
-    (3, 1.0, 5.0, 1.0), (6.0, 1.0, 7, 1.0),                            # second wall, door
+    (3, -2, 3, 0.3), (3, 1.7, 3, 4),                                   # wall, 1.4 m door
+    (3, 1.0, 4.8, 1.0), (6.2, 1.0, 7, 1.0),                            # second wall, door
     (1.0, 2.5, 1.6, 2.5), (1.6, 2.5, 1.6, 3.1),                        # furniture
     (1.6, 3.1, 1.0, 3.1), (1.0, 3.1, 1.0, 2.5),
 ]

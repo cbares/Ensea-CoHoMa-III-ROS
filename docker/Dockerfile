@@ -89,6 +89,14 @@ RUN if [ "$LIBCAMERA_REBUILD" = 1 ] || { [ "$LIBCAMERA_REBUILD" = auto ] && [ "$
       apt-mark hold ros-${ROS_DISTRO}-libcamera; \
     fi
 
+# Gazebo simulation (launch/gazebo.launch.py): ros2_control in Gazebo and the topic bridge.
+# On the PC only (GAZEBO=auto: amd64), after the libcamera build to keep its cache.
+ARG GAZEBO=auto
+RUN if [ "$GAZEBO" = 1 ] || { [ "$GAZEBO" = auto ] && [ "$(dpkg --print-architecture)" = amd64 ]; }; then \
+      apt-get update && apt-get install -y ros-${ROS_DISTRO}-ros-gz-sim \
+        ros-${ROS_DISTRO}-ros-gz-bridge ros-${ROS_DISTRO}-gz-ros2-control; \
+    fi
+
 ENV RCUTILS_COLORIZED_OUTPUT=1
 USER ${USERNAME}
 RUN mkdir -p /home/${USERNAME}/ws/src

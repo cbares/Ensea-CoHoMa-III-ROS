@@ -124,7 +124,7 @@ services:
   sim_rosbridge:
     image: ros_modelibot
     pull_policy: never
-    profiles: [sim]
+    profiles: [sim, gazebo]
     depends_on:
       - zenoh_router
     environment: *ros-env
@@ -137,7 +137,7 @@ services:
   sim_web:
     image: ros_modelibot
     pull_policy: never
-    profiles: [sim]
+    profiles: [sim, gazebo]
     volumes:
       - ../modelidar/web:/home/$_ROS_USER/web:ro
     network_mode: "host"
@@ -154,3 +154,48 @@ services:
                 super().end_headers()
         handler = functools.partial(Handler, directory='/home/${_ROS_USER}/web')
         http.server.ThreadingHTTPServer(('', ${_SIM_WEB_PORT:-8001}), handler).serve_forever()
+
+  # --- Simulation in Gazebo (profile gazebo): physics, lidar, IMU and camera simulated -----
+  #   docker compose -f docker/compose.pc.yaml --profile gazebo up -d
+  # Same web page and rosbridge as the profile sim (do not start both profiles). Needs the
+  # image built on the PC after the Gazebo packages were added (Dockerfile, GAZEBO=auto):
+  #   docker compose -f docker/compose.pc.yaml build station
+  # Robot, sensors and world: launch/gazebo.launch.py, urdf/gazebo.xacro, worlds/.
+  # _GZ_ARGS: arguments of gazebo.launch.py (gui:=false: no window, see docs/developpement.md).
+  gazebo:
+    image: ros_modelibot
+    pull_policy: never
+    profiles: [gazebo]
+    depends_on:
+      - zenoh_router
+    privileged: true  # GPU (/dev/dri)
+    environment:
+      <<: *ros-env
+      DISPLAY: ${DISPLAY:-:0}
+      XAUTHORITY: ${XAUTHORITY:-/home/$_ROS_USER/.Xauthority}
+      XDG_RUNTIME_DIR: /run/user/${UID:-1000}
+    volumes:
+      - ../modelidar:/home/$_ROS_USER/ws/src/modelidar:ro
+      - /tmp/.X11-unix:/tmp/.X11-unix:cached
+      - /dev/dri:/dev/dri:cached
+      - ~/.Xauthority:/home/$_ROS_USER/.Xauthority
+      - /run/user/${UID:-1000}:/run/user/${UID:-1000}
+    network_mode: "host"
+    ipc: "host"
+    user: $_ROS_USER
+    command: ros2 launch modelidar gazebo.launch.py ${_GZ_ARGS-}
+
+  # slam_toolbox + Nav2 on the time of Gazebo. _SIM_NAV_ARGS as in the profile sim.
+  gazebo_nav:
+    image: ros_modelibot
+    pull_policy: never
+    profiles: [gazebo]
+    depends_on:
+      - gazebo
+    environment: *ros-env
+    volumes:
+      - ../modelidar:/home/$_ROS_USER/ws/src/modelidar:ro
+    network_mode: "host"
+    ipc: "host"
+    user: $_ROS_USER
+    command: ros2 launch modelidar navigation.launch.py use_sim_time:=true ${_SIM_NAV_ARGS-explore:=true}

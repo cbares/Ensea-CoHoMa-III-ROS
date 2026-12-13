@@ -3,6 +3,8 @@
 	<xacro:arg name="prefix" default="" />
 	<xacro:arg name="use_mock_hardware" default="false" />
 	<xacro:arg name="device" default="/dev/modelidar" />
+	<!-- Simulation in Gazebo (launch/gazebo.launch.py): gz_ros2_control and the sensors -->
+	<xacro:arg name="use_gazebo" default="false" />
 
 	<xacro:property name="PI" value="3.1415926535897931" />
 
@@ -21,9 +23,10 @@
 			<material name="wtgrey"/>
 		</visual>
 		<collision>
-			<origin xyz="0 0 0.1" rpy="0 0 0"/>
-			<geometry>			
-				<box size="0.28 0.31 0.2"/>
+			<!-- from 2 cm above the ground: only the wheels touch it (Gazebo) -->
+			<origin xyz="0 0 0.11" rpy="0 0 0"/>
+			<geometry>
+				<box size="0.28 0.31 0.18"/>
 			</geometry>
 		</collision>
 	</link>
@@ -153,6 +156,18 @@
 			</geometry>
 			<material name="invisible"/>
 		</visual>
+		<!-- Gazebo: the two virtual wheels carry the robot (differential drive); the four
+		     visible wheels have no collision -->
+		<collision>
+			<origin xyz="0 0 0" rpy="${PI/2} 0 0"/>
+			<geometry>
+			<cylinder length="0.04" radius="${wheel_radius}"/>
+			</geometry>
+		</collision>
+		<inertial>
+			<mass value="0.2"/>
+			<inertia ixx="0.00015" ixy="0" ixz="0" iyy="0.00025" iyz="0" izz="0.00015"/>
+		</inertial>
 		</link>
 		<joint name="${prefix}virtual_${side}_wheel_joint" type="continuous">
 		<parent link="${prefix}base_link"/>
@@ -175,6 +190,11 @@
 
 	<xacro:include filename="ros2_control.xacro" />
 
-	<xacro:modelidar_ros2_control name="Modelidar" prefix="$(arg prefix)" use_mock_hardware="$(arg use_mock_hardware)" device="$(arg device)"/>
+	<xacro:modelidar_ros2_control name="Modelidar" prefix="$(arg prefix)" use_mock_hardware="$(arg use_mock_hardware)" device="$(arg device)" use_gazebo="$(arg use_gazebo)"/>
+
+	<xacro:if value="$(arg use_gazebo)">
+		<xacro:include filename="gazebo.xacro" />
+		<xacro:modelidar_gazebo prefix="$(arg prefix)" base_link_z="${base_link_z}"/>
+	</xacro:if>
 
 </robot>

@@ -69,7 +69,7 @@ install(
   DESTINATION include/modelidar
 )
 install(
-  DIRECTORY launch urdf meshes
+  DIRECTORY launch urdf meshes worlds
   DESTINATION share/modelidar
 )
 install(

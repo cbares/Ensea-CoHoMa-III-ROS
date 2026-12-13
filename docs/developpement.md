@@ -236,6 +236,48 @@ Sans `/scan`, slam_toolbox ne publie pas de carte.
 Page web en simulation : `ros2 launch rosbridge_server rosbridge_websocket_launch.xml` et
 `python3 -m http.server 8000 --directory ~/ws/src/modelidar/web`, puis `http://localhost:8000`.
 
+### Simulation Gazebo
+
+Gazebo (gz sim Harmonic) simule la physique, le lidar, l'IMU et la caméra, dans le même
+appartement que `fake_lidar` ([worlds/appartement.sdf](../modelidar/worlds/appartement.sdf)).
+Les nœuds ROS sont ceux du robot (contrôleurs, twist_mux, filtre IMU, EKF, robot_status), sur le
+temps simulé (`/clock`). Image à reconstruire une fois (paquets Gazebo, PC seulement) :
+
+```sh
+docker compose -f docker/compose.pc.yaml build station
+docker compose -f docker/compose.pc.yaml --profile gazebo up -d   # pas en même temps que sim
+```
+
+Fenêtre Gazebo, navigation avec exploration, rosbridge et page web (`http://localhost:8001`).
+Arguments : `_GZ_ARGS` (`gui:=false`, `world:=…`, `x:=`, `y:=`, `yaw:=`) et `_SIM_NAV_ARGS`.
+Arrêt : `docker compose -f docker/compose.pc.yaml stop gazebo gazebo_nav sim_rosbridge sim_web`.
+
+À la main, dans la station, **au lieu du profil** (pas les deux : deux Gazebo ou deux Nav2 se
+gênent, horloge qui recule, waypoints annulés) :
+
+```sh
+ros2 launch modelidar gazebo.launch.py                       # rviz:=true pour RViz
+ros2 launch modelidar navigation.launch.py use_sim_time:=true explore:=true
+```
+
+Fichiers : [gazebo.launch.py](../modelidar/launch/gazebo.launch.py),
+[gazebo.xacro](../modelidar/urdf/gazebo.xacro) (capteurs, `gz_ros2_control`, contact des
+roues), [gz_bridge.yaml](../modelidar/config/gz_bridge.yaml) (topics Gazebo → ROS).
+Particularités :
+
+- les 4 roues du robot (skid steering) sont simulées par les deux roues virtuelles du milieu
+  (différentiel) et deux billes sans frottement ; les roues visibles ne tournent pas dans
+  Gazebo (DART ne gère pas les `mimic`, d'où une erreur sans conséquence au démarrage) ;
+- `gui:=false` (sans fenêtre) rend les capteurs par EGL sur la première carte graphique : sur
+  un PC à deux cartes dont la carte NVIDIA n'est pas utilisable dans le conteneur, le rendu
+  échoue (« OpenGL 3.3 is not supported », lidar absent). Garder la fenêtre, ou ne monter que
+  la carte Intel (`--device /dev/dri/card1 --device /dev/dri/renderD128` au lieu de `/dev/dri`) ;
+- la caméra publie `/camera/image_raw` en brut (pas de `compressed`) : pas de flux sur la page
+  web, visible dans RViz ou `rqt_image_view` ;
+- il arrive qu'au démarrage `/clock` ne parvienne pas aux nœuds ROS (Gazebo tourne, mais
+  `docker compose … logs gazebo` répète « No clock received ») : rien ne bouge, pas d'EKF ni de
+  robot sur la page web. `docker compose -f docker/compose.pc.yaml restart gazebo gazebo_nav`.
+
 ## Afficheur d'état (robot-display)
 
 [robot-display](https://github.com/cbares/robot-display) affiche l'état du robot sur un écran

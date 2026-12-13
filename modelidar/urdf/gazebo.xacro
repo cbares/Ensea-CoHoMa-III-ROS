@@ -1,0 +1,145 @@
+<?xml version="1.0"?>
+<!-- Gazebo (gz sim) part of the robot: wheels contact, casters, gz_ros2_control and the
+     sensors. Included by wild_thumper.urdf.xacro with use_gazebo:=true
+     (launch/gazebo.launch.py). The gz topics are bridged to ROS by config/gz_bridge.yaml. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:macro name="modelidar_gazebo" params="prefix base_link_z">
+
+    <!-- The 4WD skid steering is simulated as a differential drive: the two virtual wheels
+         (centre of the robot) carry it, two frictionless balls keep it level. -->
+    <xacro:macro name="caster" params="name x">
+      <link name="${prefix}${name}_caster">
+        <collision>
+          <geometry>
+            <sphere radius="0.02"/>
+          </geometry>
+        </collision>
+        <inertial>
+          <mass value="0.05"/>
+          <inertia ixx="0.000008" ixy="0" ixz="0" iyy="0.000008" iyz="0" izz="0.000008"/>
+        </inertial>
+      </link>
+      <joint name="${prefix}${name}_caster_joint" type="fixed">
+        <parent link="${prefix}base_link"/>
+        <child link="${prefix}${name}_caster"/>
+        <!-- 1 mm above the ground: the wheels carry the weight -->
+        <origin xyz="${x} 0 ${0.021 - base_link_z}" rpy="0 0 0"/>
+      </joint>
+      <gazebo reference="${prefix}${name}_caster">
+        <mu1>0.0</mu1>
+        <mu2>0.0</mu2>
+      </gazebo>
+    </xacro:macro>
+    <xacro:caster name="front" x="0.10"/>
+    <xacro:caster name="rear" x="-0.10"/>
+
+    <xacro:macro name="wheel_contact" params="side">
+      <gazebo reference="${prefix}virtual_${side}_wheel">
+        <mu1>1.0</mu1>
+        <mu2>1.0</mu2>
+        <kp>1000000.0</kp>
+        <kd>100.0</kd>
+      </gazebo>
+    </xacro:macro>
+    <xacro:wheel_contact side="left"/>
+    <xacro:wheel_contact side="right"/>
+
+    <!-- ros2_control in Gazebo: its controller_manager replaces ros2_control_node and the
+         board; same controllers as on the robot -->
+    <gazebo>
+      <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <parameters>$(find modelidar)/config/modelidar_controllers.yaml</parameters>
+      </plugin>
+    </gazebo>
+
+    <!-- LSLIDAR M10P: 360 points, 10 Hz, 0.15 to 12 m -->
+    <gazebo reference="${prefix}laser">
+      <sensor name="lidar" type="gpu_lidar">
+        <topic>scan</topic>
+        <gz_frame_id>${prefix}laser</gz_frame_id>
+        <update_rate>10</update_rate>
+        <always_on>true</always_on>
+        <visualize>true</visualize>
+        <lidar>
+          <scan>
+            <horizontal>
+              <samples>360</samples>
+              <resolution>1</resolution>
+              <min_angle>-3.14159</min_angle>
+              <max_angle>3.12414</max_angle>
+            </horizontal>
+          </scan>
+          <range>
+            <min>0.15</min>
+            <max>12.0</max>
+            <resolution>0.01</resolution>
+          </range>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.01</stddev>
+          </noise>
+        </lidar>
+      </sensor>
+    </gazebo>
+
+    <!-- MPU9250: gyroscope and accelerometer on /imu/data_raw, as the driver -->
+    <gazebo reference="${prefix}base_imu_link">
+      <sensor name="imu" type="imu">
+        <topic>imu/data_raw</topic>
+        <gz_frame_id>${prefix}base_imu_link</gz_frame_id>
+        <update_rate>50</update_rate>
+        <always_on>true</always_on>
+        <imu>
+          <angular_velocity>
+            <z>
+              <noise type="gaussian">
+                <mean>0.0</mean>
+                <stddev>0.002</stddev>
+              </noise>
+            </z>
+          </angular_velocity>
+          <linear_acceleration>
+            <x>
+              <noise type="gaussian">
+                <mean>0.0</mean>
+                <stddev>0.02</stddev>
+              </noise>
+            </x>
+            <y>
+              <noise type="gaussian">
+                <mean>0.0</mean>
+                <stddev>0.02</stddev>
+              </noise>
+            </y>
+          </linear_acceleration>
+        </imu>
+      </sensor>
+    </gazebo>
+
+    <!-- OV5647: 640x480, about 54 degrees of horizontal field -->
+    <gazebo reference="${prefix}camera_front">
+      <sensor name="camera" type="camera">
+        <topic>camera/image_raw</topic>
+        <gz_frame_id>${prefix}camera_front</gz_frame_id>
+        <update_rate>10</update_rate>
+        <always_on>true</always_on>
+        <camera>
+          <camera_info_topic>camera/camera_info</camera_info_topic>
+          <horizontal_fov>0.94</horizontal_fov>
+          <image>
+            <width>640</width>
+            <height>480</height>
+            <format>R8G8B8</format>
+          </image>
+          <clip>
+            <near>0.05</near>
+            <far>30.0</far>
+          </clip>
+        </camera>
+      </sensor>
+    </gazebo>
+
+  </xacro:macro>
+</robot>
