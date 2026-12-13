@@ -85,6 +85,17 @@ def generate_launch_description():
             'config_file': PathJoinSubstitution([share, 'config', 'gz_bridge.yaml'])}],
         arguments=log_args,
     )
+    # /camera/image_raw/compressed, as the camera of the robot: stream of the web page
+    # (web_video_server, type=ros_compressed) and lighter in RViz
+    image_republisher = Node(
+        package='image_transport',
+        executable='republish',
+        name='camera_compressor',
+        parameters=[{'in_transport': 'raw', 'out_transport': 'compressed'}],
+        remappings=[('in', '/camera/image_raw'),
+                    ('out/compressed', '/camera/image_raw/compressed')],
+        arguments=log_args,
+    )
     robot_state_pub_node = Node(
         package='robot_state_publisher',
         executable='robot_state_publisher',
@@ -146,8 +157,12 @@ def generate_launch_description():
         gazebo,
         robot_state_pub_node,
         spawn,
-        bridge,
-        RegisterEventHandler(OnProcessExit(target_action=spawn, on_exit=[controllers_spawner])),
+        image_republisher,
+        # The bridge once Gazebo is up (the robot is there): started together with it, its
+        # subscription to the gz /clock was sometimes never served by Gazebo (no /clock in
+        # ROS, "No clock received", nothing moves)
+        RegisterEventHandler(
+            OnProcessExit(target_action=spawn, on_exit=[bridge, controllers_spawner])),
         twist_mux_node,
         robot_status_node,
         imu_filter_node,

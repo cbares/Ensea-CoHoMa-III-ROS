@@ -248,9 +248,10 @@ docker compose -f docker/compose.pc.yaml build station
 docker compose -f docker/compose.pc.yaml --profile gazebo up -d   # pas en même temps que sim
 ```
 
-Fenêtre Gazebo, navigation avec exploration, rosbridge et page web (`http://localhost:8001`).
+Fenêtre Gazebo, navigation avec exploration, rosbridge et page web (`http://localhost:8001`,
+avec la caméra).
 Arguments : `_GZ_ARGS` (`gui:=false`, `world:=…`, `x:=`, `y:=`, `yaw:=`) et `_SIM_NAV_ARGS`.
-Arrêt : `docker compose -f docker/compose.pc.yaml stop gazebo gazebo_nav sim_rosbridge sim_web`.
+Arrêt : `docker compose -f docker/compose.pc.yaml stop gazebo gazebo_nav gazebo_video sim_rosbridge sim_web`.
 
 À la main, dans la station, **au lieu du profil** (pas les deux : deux Gazebo ou deux Nav2 se
 gênent, horloge qui recule, waypoints annulés) :
@@ -272,11 +273,13 @@ Particularités :
   un PC à deux cartes dont la carte NVIDIA n'est pas utilisable dans le conteneur, le rendu
   échoue (« OpenGL 3.3 is not supported », lidar absent). Garder la fenêtre, ou ne monter que
   la carte Intel (`--device /dev/dri/card1 --device /dev/dri/renderD128` au lieu de `/dev/dri`) ;
-- la caméra publie `/camera/image_raw` en brut (pas de `compressed`) : pas de flux sur la page
-  web, visible dans RViz ou `rqt_image_view` ;
-- il arrive qu'au démarrage `/clock` ne parvienne pas aux nœuds ROS (Gazebo tourne, mais
-  `docker compose … logs gazebo` répète « No clock received ») : rien ne bouge, pas d'EKF ni de
-  robot sur la page web. `docker compose -f docker/compose.pc.yaml restart gazebo gazebo_nav`.
+- caméra : `/camera/image_raw` et `/camera/image_raw/compressed` (comme sur le robot) ; flux de
+  la page web par `gazebo_video` (web_video_server) sur le port `_SIM_VIDEO_PORT` (8081 : 8080
+  est souvent pris sur un PC), que `sim_web` donne à la page (`config.js`) ;
+- si `/clock` ne parvient pas aux nœuds ROS (Gazebo tourne, mais `docker compose … logs gazebo`
+  répète « No clock received ») : rien ne bouge, pas d'EKF ni de robot sur la page web.
+  `docker compose -f docker/compose.pc.yaml restart gazebo gazebo_nav`. Pour l'éviter, le pont
+  Gazebo → ROS ne démarre qu'une fois le robot créé dans Gazebo.
 
 ## Afficheur d'état (robot-display)
 

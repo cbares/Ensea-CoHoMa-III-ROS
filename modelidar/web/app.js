@@ -19,8 +19,10 @@
 const params = new URLSearchParams(location.search);
 const host = location.hostname || 'localhost';
 const ROSBRIDGE_URL = params.get('ws') || `ws://${host}:9090`;
+// config.js: videoPort (simulation: web_video_server is not on 8080, often taken on a PC)
+const CONFIG = window.MODELIBOT_CONFIG || {};
 const VIDEO_URL = params.get('video') ||
-  `http://${host}:8080/stream?topic=/camera/image_raw&type=ros_compressed`;
+  `http://${host}:${CONFIG.videoPort || 8080}/stream?topic=/camera/image_raw&type=ros_compressed`;
 
 const $ = (id) => document.getElementById(id);
 
